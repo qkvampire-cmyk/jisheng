@@ -925,9 +925,10 @@ class _TableTimerBarState extends State<_TableTimerBar> {
       if (action == null) return; // 点外部关闭 → 保持计时
     }
 
+    final snap = timer.snapshot(); // 记账未保存时恢复用
     final duration = await timer.stop();
     if (!context.mounted) return;
-    Navigator.push(
+    final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => RecordEditPage(
@@ -936,5 +937,14 @@ class _TableTimerBarState extends State<_TableTimerBar> {
         ),
       ),
     );
+    // 记账页返回但没保存：恢复计时（暂停态，工时冻结在收工那刻），本次时长不丢
+    if (saved != true && snap != null && context.mounted) {
+      await timer.restore(snap);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('未保存记账，已恢复本次计时')),
+        );
+      }
+    }
   }
 }

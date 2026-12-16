@@ -99,6 +99,29 @@ class TableTimerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 收工前快照：把"此刻"当作暂停点，恢复后工时冻结在收工那一刻
+  TimerSnapshot? snapshot() {
+    final s = _startTime;
+    if (s == null) return null;
+    return TimerSnapshot(
+      start: s,
+      pausedAt: _pausedAt ?? DateTime.now(),
+      pausedTotal: _pausedTotal,
+    );
+  }
+
+  /// 恢复快照（收工跳记账页后返回且未保存时用）：恢复为暂停态，工时等于收工那刻
+  Future<void> restore(TimerSnapshot snap) async {
+    _startTime = snap.start;
+    _pausedAt = snap.pausedAt;
+    _pausedTotal = snap.pausedTotal;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kStart, snap.start.millisecondsSinceEpoch);
+    await prefs.setInt(_kPausedAt, snap.pausedAt.millisecondsSinceEpoch);
+    await prefs.setInt(_kPausedTotal, snap.pausedTotal.inMilliseconds);
+    notifyListeners();
+  }
+
   /// 结束计时（下桌），返回本次净工时，并清除计时状态
   Future<Duration> stop() async {
     final d = elapsed;
@@ -126,4 +149,17 @@ class TableTimerProvider extends ChangeNotifier {
     _pausedAt = null;
     _pausedTotal = Duration.zero;
   }
+}
+
+/// 计时状态快照（收工跳记账页期间暂存；返回未保存时用它恢复）
+class TimerSnapshot {
+  final DateTime start;
+  final DateTime pausedAt;
+  final Duration pausedTotal;
+
+  const TimerSnapshot({
+    required this.start,
+    required this.pausedAt,
+    required this.pausedTotal,
+  });
 }

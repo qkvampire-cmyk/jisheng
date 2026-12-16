@@ -258,7 +258,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
       return;
     }
 
-    if (mounted) Navigator.pop(context);
+    if (mounted) Navigator.pop(context, true);
   }
 
   @override

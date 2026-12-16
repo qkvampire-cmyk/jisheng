@@ -178,7 +178,14 @@ class PokerProvider extends ChangeNotifier {
   /// 批量导入记录（一个事务，只通知一次）
   Future<void> addRecords(List<PokerRecord> records) async {
     await _db.insertRecords(records);
+    // 导入可能带来自定义地点（换机场景）：补进地点表，
+    // 否则新手机上这些地点不在下拉里，编辑/新增都选不到
+    final names = <String>{for (final r in records) r.location};
+    for (final name in names) {
+      if (name.trim().isNotEmpty) await _db.addLocation(name);
+    }
     await loadRecords();
+    if (names.isNotEmpty) await loadLocations();
   }
 
   Future<void> addLocation(String name) async {

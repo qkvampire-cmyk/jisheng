@@ -42,6 +42,9 @@ class ExcelImporter {
     'duration': ['时长', '小时', 'duration', 'hour', 'length', 'time'],
     'remark': ['备注', '说明', 'remark', 'note', 'comment', 'memo'],
     'trip': ['行程', 'trip'],
+    'tableType': ['桌型', 'tabletype', 'table'],
+    'handNotes': ['牌谱', 'handnote', 'hand'],
+    'cnyAmount': ['人民币'],
   };
 
   static const List<String> _requiredColumns = ['time', 'amount', 'blind'];
@@ -375,14 +378,37 @@ class ExcelImporter {
       if (t.isNotEmpty) remark = t;
     }
 
+    // 桌型（选填）
+    String? tableType;
+    final ttVal = _getCellValue(row, colMap, 'tableType');
+    if (ttVal != null) {
+      final t = ttVal.toString().trim();
+      if (t.isNotEmpty) tableType = t;
+    }
+
+    // 牌谱备注（选填）
+    String? handNotes;
+    final hnVal = _getCellValue(row, colMap, 'handNotes');
+    if (hnVal != null) {
+      final t = hnVal.toString().trim();
+      if (t.isNotEmpty) handNotes = t;
+    }
+
+    // 人民币金额快照（选填）：导出文件里的 CNY 数值，还原时保留当初汇率口径；
+    // 缺列（老文件/外部表格）则留 null，展示时按当前汇率换算
+    final cnySnapshot = _parseDouble(_getCellValue(row, colMap, 'cnyAmount'));
+
     return PokerRecord(
       recordTime: recordTime,
       duration: duration,
       location: location,
       currency: currency,
       amount: amount,
+      cnyAmount: cnySnapshot,
       blindLevel: blind,
       remark: remark,
+      tableType: tableType,
+      handNotes: handNotes,
     );
   }
 

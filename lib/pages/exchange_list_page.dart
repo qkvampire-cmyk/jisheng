@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/exchange_record.dart';
 import '../providers/exchange_provider.dart';
+import '../providers/poker_provider.dart';
 import '../models/time_range.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_appbar.dart';
@@ -272,8 +273,10 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
     final amountLine = hkdToCny
         ? '到账 ${_fmt(totalCny, decimals: 2)} CNY'
         : '收到 ${_fmt(totalHkd)} HKD';
-    // 汇率好坏随方向翻转：港币→人民币越高越好，人民币→港币越低越好
-    final rateGood = hkdToCny ? avgRate >= 0.85 : avgRate <= 0.85;
+    // 汇率好坏随方向翻转，以设置里的基准汇率为参照：
+    // 港币→人民币 换到的 CNY ≥ 基准算换得好；人民币→港币 付出的 CNY ≤ 基准算换得省
+    final baseRate = context.read<PokerProvider>().exchangeRate;
+    final rateGood = hkdToCny ? avgRate >= baseRate : avgRate <= baseRate;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,10 +364,11 @@ class _ExchangeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPending =
         record.direction == ExchangeDirection.hkdToCny && record.bankCny == 0;
-    // 汇率好坏随方向翻转：港币→人民币越高越好，人民币→港币越低越好
+    // 汇率好坏随方向翻转，以设置里的基准汇率为参照
+    final baseRate = context.read<PokerProvider>().exchangeRate;
     final rateGood = record.direction == ExchangeDirection.cnyToHkd
-        ? record.actualRate <= 0.85
-        : record.actualRate >= 0.85;
+        ? record.actualRate <= baseRate
+        : record.actualRate >= baseRate;
 
     return Card(
       elevation: 1,
