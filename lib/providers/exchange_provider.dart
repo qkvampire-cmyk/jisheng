@@ -86,7 +86,7 @@ class ExchangeProvider extends ChangeNotifier {
   }
 
   double totalFee(List<ExchangeRecord> list) {
-    return list.fold(0, (sum, r) => sum + r.feeHkd);
+    return list.fold(0, (sum, r) => sum + r.fee);
   }
 
   /// 已结汇的记录数

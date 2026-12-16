@@ -578,6 +578,8 @@ class _VolatilityChartPainter extends CustomPainter {
     // 当前不在峰值（有实质回撤）才画峰值标记/回撤填充，否则与终点圆点重合
     final hasDrawdown =
         r.cumBb.last < peakVal - 0.5 && peakIdx < r.cumBb.length - 1;
+    // 当前就在历史高点：终点即峰值，图上仍标「新高 XXXX」让最高点数字始终可见
+    final atNewHigh = peakIdx == r.cumBb.length - 1;
 
     // 绘图区裁剪：EV 线超出范围时不会画到坐标轴/图例区
     canvas.save();
@@ -779,8 +781,10 @@ class _VolatilityChartPainter extends CustomPainter {
     }
 
     // 峰值标注（白描边浮在曲线上，任何背景都可读；顶部没空间则翻到点下方）
-    if (hasDrawdown) {
-      final txt = '峰值 ${peakVal.toStringAsFixed(0)}';
+    if (hasDrawdown || atNewHigh) {
+      final txt = hasDrawdown
+          ? '峰值 ${peakVal.toStringAsFixed(0)}'
+          : '新高 ${peakVal.toStringAsFixed(0)}';
       const txtStyle = TextStyle(
           fontSize: 10.5,
           color: AppColors.textSecondary,

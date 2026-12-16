@@ -500,6 +500,7 @@ class ExcelImporter {
 
   static const Map<String, List<String>> _exColumnKeywords = {
     'ex_time': ['操作时间', '时间', '日期', 'date', 'time'],
+    'ex_direction': ['方向', 'direction'],
     'ex_hkd': ['港币', 'hkd', '取出', '取现', '金额'],
     'ex_cny': ['人民币', '到账', 'cny', 'rmb'],
     'ex_rate': ['汇率', 'rate'],
@@ -634,36 +635,41 @@ class ExcelImporter {
 
     final bankCny = _parseDouble(_getCellValue(row, colMap, 'ex_cny')) ?? 0;
     final rateVal = _parseDouble(_getCellValue(row, colMap, 'ex_rate'));
-    final feeHkd = _parseDouble(_getCellValue(row, colMap, 'ex_fee')) ?? 0;
+    final feeVal = _parseDouble(_getCellValue(row, colMap, 'ex_fee')) ?? 0;
     final remarkVal = _getCellValue(row, colMap, 'ex_remark');
     final remark = remarkVal?.toString().trim().isEmpty == true
         ? null
         : remarkVal?.toString().trim();
+    // 老备份文件没有「方向」列 → 默认港币→人民币（老记录全是这个方向）
+    final direction =
+        parseExchangeDirection(_getCellValue(row, colMap, 'ex_direction'));
 
     if (rateVal != null && rateVal > 0) {
       return ExchangeRecord(
+        direction: direction,
         createTime: createTime,
         hkdCash: hkdCash,
         bankCny: bankCny,
         actualRate: rateVal,
-        feeHkd: feeHkd,
+        fee: feeVal,
         remark: remark,
       );
     }
     return ExchangeRecord.fromAmounts(
+      direction: direction,
       createTime: createTime,
       hkdCash: hkdCash,
       bankCny: bankCny,
-      feeHkd: feeHkd,
+      fee: feeVal,
       remark: remark,
     );
   }
 
-  /// 兑换去重 key：时间(到分钟) + 港币金额 + 人民币到账 + 汇率
+  /// 兑换去重 key：时间(到分钟) + 方向 + 港币金额 + 人民币金额 + 汇率
   static String _exDedupKey(ExchangeRecord r) {
     final t = r.createTime;
     final timeStr =
         '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
-    return '$timeStr|${r.hkdCash}|${r.bankCny}|${r.actualRate}';
+    return '$timeStr|${r.direction.id}|${r.hkdCash}|${r.bankCny}|${r.actualRate}';
   }
 }

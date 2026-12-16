@@ -225,11 +225,11 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
 
   Widget _buildBottomSummary(
       ExchangeProvider provider, List<ExchangeRecord> records) {
-    final totalHkd = provider.totalHkd(records);
-    final totalCny = provider.totalCny(records);
-    final totalFee = provider.totalFee(records);
-    final avgRate = provider.averageRate(records);
-    final pending = provider.pendingCount(records);
+    final outRecords = records
+        .where((r) => r.direction == ExchangeDirection.hkdToCny)
+        .toList();
+    final inRecords =
+        records.where((r) => r.direction == ExchangeDirection.cnyToHkd).toList();
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
@@ -240,47 +240,78 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '${records.length} 笔    取现 ${_fmt(totalHkd)} HKD${totalFee > 0 ? '    手续费 ${_fmt(totalFee)} HKD' : ''}',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '到账 ${_fmt(totalCny, decimals: 2)} CNY',
-            style: TextStyle(fontSize: 13, color: AppColors.win),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Text(
-                '平均汇率  ${avgRate.toStringAsFixed(4)}',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: avgRate >= 0.85 ? AppColors.win : AppColors.loss,
-                ),
-              ),
-              if (pending > 0) ...[
-                const SizedBox(width: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.shade50,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: Colors.orange.shade200),
-                  ),
-                  child: Text(
-                    '$pending 笔待结汇',
-                    style:
-                        TextStyle(fontSize: 11, color: Colors.orange.shade700),
-                  ),
-                ),
-              ],
-            ],
-          ),
+          if (outRecords.isNotEmpty)
+            _buildSummaryBlock(provider, outRecords, true),
+          if (outRecords.isNotEmpty && inRecords.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, color: Colors.grey.shade300),
+            ),
+          if (inRecords.isNotEmpty)
+            _buildSummaryBlock(provider, inRecords, false),
         ],
       ),
+    );
+  }
+
+  /// 单一方向的汇总块（两个方向分开统计，平均汇率不能混算）
+  Widget _buildSummaryBlock(
+      ExchangeProvider provider, List<ExchangeRecord> list, bool hkdToCny) {
+    final totalHkd = provider.totalHkd(list);
+    final totalCny = provider.totalCny(list);
+    final totalFee = provider.totalFee(list);
+    final avgRate = provider.averageRate(list);
+    final pending = hkdToCny ? provider.pendingCount(list) : 0;
+
+    final head = hkdToCny
+        ? '港币→人民币  ${list.length} 笔    取现 ${_fmt(totalHkd)} HKD'
+        : '人民币→港币  ${list.length} 笔    付出 ${_fmt(totalCny, decimals: 2)} CNY';
+    final feeTxt = totalFee > 0
+        ? '    手续费 ${_fmt(totalFee)} ${hkdToCny ? 'HKD' : 'CNY'}'
+        : '';
+    final amountLine = hkdToCny
+        ? '到账 ${_fmt(totalCny, decimals: 2)} CNY'
+        : '收到 ${_fmt(totalHkd)} HKD';
+    // 汇率好坏随方向翻转：港币→人民币越高越好，人民币→港币越低越好
+    final rateGood = hkdToCny ? avgRate >= 0.85 : avgRate <= 0.85;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$head$feeTxt',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 12,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(amountLine,
+                style: TextStyle(fontSize: 13, color: AppColors.win)),
+            Text(
+              '平均汇率  ${avgRate.toStringAsFixed(4)}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: rateGood ? AppColors.win : AppColors.loss,
+              ),
+            ),
+            if (pending > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: Colors.orange.shade200),
+                ),
+                child: Text(
+                  '$pending 笔待结汇',
+                  style: TextStyle(fontSize: 11, color: Colors.orange.shade700),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -311,9 +342,29 @@ class _ExchangeCard extends StatelessWidget {
     return fmtr.format(value);
   }
 
+  /// 方向小标签（浅灰，不抢金额）
+  Widget _directionTag(ExchangeDirection d) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceTint,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        d.label,
+        style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isPending = record.bankCny == 0;
+    final isPending =
+        record.direction == ExchangeDirection.hkdToCny && record.bankCny == 0;
+    // 汇率好坏随方向翻转：港币→人民币越高越好，人民币→港币越低越好
+    final rateGood = record.direction == ExchangeDirection.cnyToHkd
+        ? record.actualRate <= 0.85
+        : record.actualRate >= 0.85;
 
     return Card(
       elevation: 1,
@@ -350,27 +401,31 @@ class _ExchangeCard extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 6),
-                    if (isPending)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.orange.shade50,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.orange.shade200),
-                        ),
-                        child: Text(
-                          '待结汇',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Colors.orange.shade700,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      )
-                    else
-                      Row(
-                        children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _directionTag(record.direction),
+                        if (isPending)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: Colors.orange.shade200),
+                            ),
+                            child: Text(
+                              '待结汇',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.orange.shade700,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          )
+                        else ...[
                           Text('汇率 ',
                               style: TextStyle(
                                   fontSize: 11, color: AppColors.textMuted)),
@@ -379,21 +434,18 @@ class _ExchangeCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: record.actualRate >= 0.85
-                                  ? AppColors.win
-                                  : AppColors.loss,
+                              color: rateGood ? AppColors.win : AppColors.loss,
                             ),
                           ),
-                          if (record.feeHkd > 0) ...[
-                            const SizedBox(width: 8),
+                          if (record.fee > 0)
                             Text(
-                              '手续费 ${_fmt(record.feeHkd)} HKD',
+                              '手续费 ${_fmt(record.fee)} ${record.feeCurrency}',
                               style: TextStyle(
                                   fontSize: 11, color: AppColors.textMuted),
                             ),
-                          ],
                         ],
-                      ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -420,11 +472,15 @@ class _ExchangeCard extends StatelessWidget {
                     )
                   else
                     Text(
-                      '${_fmt(record.bankCny, decimals: 2)} CNY',
+                      record.direction == ExchangeDirection.cnyToHkd
+                          ? '付 ${_fmt(record.bankCny, decimals: 2)} CNY'
+                          : '${_fmt(record.bankCny, decimals: 2)} CNY',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: AppColors.win,
+                        color: record.direction == ExchangeDirection.cnyToHkd
+                            ? AppColors.textSecondary
+                            : AppColors.win,
                         fontFeatures: AppColors.tabular,
                       ),
                     ),
@@ -459,6 +515,9 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
   late DateTime _operationTime;
   bool _manualRate = false;
   bool _isEditing = false;
+  ExchangeDirection _direction = ExchangeDirection.hkdToCny;
+
+  bool get _isCnyToHkd => _direction == ExchangeDirection.cnyToHkd;
 
   @override
   void initState() {
@@ -466,11 +525,12 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
     final r = widget.existing;
     if (r != null) {
       _isEditing = true;
+      _direction = r.direction;
       _operationTime = r.createTime;
       _hkdController.text = r.hkdCash.toStringAsFixed(0);
       _cnyController.text = r.bankCny.toStringAsFixed(2);
       _rateController.text = r.actualRate.toStringAsFixed(4);
-      _feeController.text = r.feeHkd > 0 ? r.feeHkd.toStringAsFixed(0) : '';
+      _feeController.text = r.fee > 0 ? r.fee.toStringAsFixed(0) : '';
       _remarkController.text = r.remark ?? '';
       _manualRate = true;
     } else {
@@ -529,11 +589,12 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
 
     final record = ExchangeRecord(
       id: widget.existing?.id,
+      direction: _direction,
       createTime: _operationTime,
       hkdCash: hkd,
       bankCny: cny,
       actualRate: rate,
-      feeHkd: fee,
+      fee: fee,
       remark: _remarkController.text.trim().isEmpty
           ? null
           : _remarkController.text.trim(),
@@ -554,6 +615,18 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // 兑换方向
+              _fieldLabel('兑换方向'),
+              _buildPillSegment(
+                leftLabel: '港币→人民币',
+                rightLabel: '人民币→港币',
+                leftSelected: !_isCnyToHkd,
+                rightSelected: _isCnyToHkd,
+                onLeft: () => _switchDirection(ExchangeDirection.hkdToCny),
+                onRight: () => _switchDirection(ExchangeDirection.cnyToHkd),
+              ),
+              const SizedBox(height: 14),
+
               // 操作时间
               _fieldLabel('操作时间'),
               InkWell(
@@ -582,8 +655,8 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
               ),
               const SizedBox(height: 14),
 
-              // 取出港币
-              _fieldLabel('取出港币（必填）'),
+              // 港币金额（方向决定是换出还是收到）
+              _fieldLabel(_isCnyToHkd ? '收到港币（必填）' : '换出港币（必填）'),
               TextFormField(
                 controller: _hkdController,
                 keyboardType: TextInputType.number,
@@ -602,18 +675,25 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
               ),
               const SizedBox(height: 14),
 
-              // 到账人民币（选填，留空为待结汇）
-              _fieldLabel('银行卡到账人民币（选填）'),
+              // 人民币金额（港币→人民币时选填，留空为待结汇；反向必填）
+              _fieldLabel(_isCnyToHkd ? '付出人民币（必填）' : '银行卡到账人民币（选填）'),
               TextFormField(
                 controller: _cnyController,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  hintText: '留空为待结汇',
+                decoration: InputDecoration(
+                  hintText: _isCnyToHkd ? '输入人民币金额' : '留空为待结汇',
                   suffixText: 'CNY',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
                 onChanged: (_) => _autoCalcRate(),
+                validator: (v) {
+                  if (!_isCnyToHkd) return null; // 结汇方向可留空（待结汇）
+                  if (v == null || v.isEmpty) return '请输入金额';
+                  final n = double.tryParse(v);
+                  if (n == null || n <= 0) return '请输入正数';
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
 
@@ -659,14 +739,14 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
               const SizedBox(height: 14),
 
               // 手续费
-              _fieldLabel('取现手续费（默认0）'),
+              _fieldLabel(_isCnyToHkd ? '手续费（默认0）' : '取现手续费（默认0）'),
               TextFormField(
                 controller: _feeController,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   hintText: '0',
-                  suffixText: 'HKD',
-                  border: OutlineInputBorder(),
+                  suffixText: _isCnyToHkd ? 'CNY' : 'HKD',
+                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) {
                   if (v != null && v.isNotEmpty) {
@@ -683,9 +763,9 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
               TextFormField(
                 controller: _remarkController,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                  hintText: '例：威尼斯人ATM取现',
-                  border: OutlineInputBorder(),
+                decoration: InputDecoration(
+                  hintText: _isCnyToHkd ? '例：找换店人民币换港币' : '例：威尼斯人ATM取现',
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
@@ -702,6 +782,64 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
           child: Text(isNew ? '保存' : '更新'),
         ),
       ],
+    );
+  }
+
+  /// 切换方向：标签/校验跟着变；汇率自动模式下按新方向重算
+  void _switchDirection(ExchangeDirection d) {
+    if (_direction == d) return;
+    setState(() {
+      _direction = d;
+      if (!_manualRate) _autoCalcRate();
+    });
+  }
+
+  /// 药丸形分段选择器（与记账页币种/输赢选择器同款）
+  Widget _buildPillSegment({
+    required String leftLabel,
+    required String rightLabel,
+    required bool leftSelected,
+    required bool rightSelected,
+    required VoidCallback onLeft,
+    required VoidCallback onRight,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+              child: _buildPill(leftLabel, leftSelected, onLeft)),
+          Expanded(
+              child: _buildPill(rightLabel, rightSelected, onRight)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPill(String label, bool selected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.seed : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            color: selected ? Colors.white : Colors.black87,
+          ),
+        ),
+      ),
     );
   }
 

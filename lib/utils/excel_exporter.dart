@@ -81,15 +81,24 @@ class ExcelExporter {
 
     // 港币兑换记录 sheet
     final exSheet = excel['兑换记录'];
-    const exHeaders = ['操作时间', '港币金额', '人民币到账', '实际汇率', '手续费(港币)', '备注'];
+    const exHeaders = [
+      '操作时间',
+      '方向',
+      '港币金额',
+      '人民币金额',
+      '实际汇率',
+      '手续费',
+      '备注'
+    ];
     exSheet.appendRow(exHeaders.map((h) => TextCellValue(h)).toList());
     for (final r in exchangeRecords) {
       exSheet.appendRow([
         TextCellValue(DateFormat('yyyy-MM-dd HH:mm').format(r.createTime)),
+        TextCellValue(r.direction.label),
         DoubleCellValue(r.hkdCash),
         DoubleCellValue(r.bankCny),
         DoubleCellValue(double.parse(r.actualRate.toStringAsFixed(4))),
-        DoubleCellValue(r.feeHkd),
+        DoubleCellValue(r.fee),
         TextCellValue(r.remark ?? ''),
       ]);
     }

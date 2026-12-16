@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -47,6 +47,7 @@ class DatabaseHelper {
       'actual_rate': 'REAL',
       'fee_hkd': 'REAL DEFAULT 0',
       'remark': 'TEXT',
+      'direction': "TEXT NOT NULL DEFAULT 'hkd2cny'",
     });
   }
 
@@ -112,7 +113,8 @@ class DatabaseHelper {
         bank_cny REAL NOT NULL,
         actual_rate REAL NOT NULL,
         fee_hkd REAL NOT NULL DEFAULT 0,
-        remark TEXT
+        remark TEXT,
+        direction TEXT NOT NULL DEFAULT 'hkd2cny'
       )
     ''');
   }
@@ -210,6 +212,12 @@ class DatabaseHelper {
         )
       ''');
       await db.execute('ALTER TABLE poker_records ADD COLUMN trip_id INTEGER');
+    }
+    if (oldVersion < 5) {
+      // 兑换方向（v5）：老记录默认港币→人民币（历史数据只有这个方向）
+      await _ensureColumns(db, 'exchange_records', const <String, String>{
+        'direction': "TEXT NOT NULL DEFAULT 'hkd2cny'",
+      });
     }
   }
 

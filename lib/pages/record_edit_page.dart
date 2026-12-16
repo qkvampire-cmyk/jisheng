@@ -232,6 +232,8 @@ class _RecordEditPageState extends State<RecordEditPage> {
       handNotes: _handNotesController.text.trim().isEmpty
           ? null
           : _handNotesController.text.trim(),
+      // 编辑时必须保留原行程归属：漏传会让 trip_id 被写成 null，记录被踢出行程
+      tripId: widget.existingRecord?.tripId,
     );
 
     try {
