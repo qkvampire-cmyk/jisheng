@@ -33,8 +33,7 @@ class HandListPage extends StatelessWidget {
         (recordId == null && timer.isRunning
             ? timer.startTime?.millisecondsSinceEpoch
             : null);
-    final hands =
-        provider.forSession(recordId: recordId, sessionKey: effSessionKey);
+    final hands = provider.forSession(recordId: recordId, sessionKey: sessionKey);
 
     return Scaffold(
       appBar: AppAppBar(title: title),
