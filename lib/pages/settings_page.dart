@@ -6,9 +6,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
 import '../providers/poker_provider.dart';
 import '../providers/exchange_provider.dart';
+import '../providers/bankroll_provider.dart';
+import '../utils/bankroll_calculator.dart';
 import '../utils/excel_exporter.dart';
 import '../utils/excel_importer.dart';
 import '../theme/app_colors.dart';
+import 'bankroll_detail_page.dart';
 import 'exchange_list_page.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -121,6 +124,7 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       final provider = context.read<PokerProvider>();
       final exProvider = context.read<ExchangeProvider>();
+      final brProvider = context.read<BankrollProvider>();
       // 兜底：兑换流水若还没读出来（异步竞态/旧库读取失败），先强制重读一次，
       // 否则会静默导出一张空兑换表（2026-11 用户真实数据因此丢失过一次）
       if (exProvider.records.isEmpty) {
@@ -132,6 +136,8 @@ class _SettingsPageState extends State<SettingsPage> {
         provider.records,
         provider.exchangeRate,
         exchangeRecords: exProvider.records,
+        bankrollAnchorValue: brProvider.anchorValue,
+        bankrollAnchorTime: brProvider.anchorTime,
       );
       if (mounted) {
         final warn = exchangeCount == 0
@@ -189,6 +195,7 @@ class _SettingsPageState extends State<SettingsPage> {
     try {
       final provider = context.read<PokerProvider>();
       final exProvider = context.read<ExchangeProvider>();
+      final brProvider = context.read<BankrollProvider>();
       final importResult = await ExcelImporter.importFromBytes(
         bytes,
         provider.records,
@@ -208,6 +215,13 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       if (importResult.newExchangeRecords.isNotEmpty) {
         await exProvider.addRecords(importResult.newExchangeRecords);
+      }
+      if (importResult.bankrollAnchorValue != null &&
+          importResult.bankrollAnchorTime != null) {
+        await brProvider.setAnchor(
+          value: importResult.bankrollAnchorValue!,
+          time: importResult.bankrollAnchorTime!,
+        );
       }
 
       // 显示结果
@@ -239,6 +253,9 @@ class _SettingsPageState extends State<SettingsPage> {
             if (result.exchangeDuplicateCount > 0)
               _resultLine(Icons.skip_next, Colors.orange, '兑换记录跳过重复',
                   '${result.exchangeDuplicateCount} 条'),
+            if (result.bankrollAnchorValue != null)
+              _resultLine(Icons.check_circle, Colors.green, '资金 BR 基准',
+                  '${result.bankrollAnchorValue!.toStringAsFixed(0)} HKD'),
             if (result.failedCount > 0)
               _resultLine(Icons.error_outline, Colors.red, '解析失败',
                   '${result.failedCount} 条'),
@@ -325,6 +342,22 @@ class _SettingsPageState extends State<SettingsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  /// 资金 BR 入口的副标题：显示当前 BR（未设置则提示）
+  String _brSubtitle(BuildContext context) {
+    final br = context.watch<BankrollProvider>();
+    if (!br.isSet) return '未设置，点击输入当前港币资金';
+    final poker = context.watch<PokerProvider>();
+    final ex = context.watch<ExchangeProvider>();
+    final snap = computeBankroll(
+      anchorValue: br.anchorValue,
+      anchorTime: br.anchorTime,
+      records: poker.records,
+      exchanges: ex.records,
+      exchangeRate: poker.exchangeRate,
+    );
+    return '当前 ${snap.current.toStringAsFixed(0)} HKD';
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -402,6 +435,30 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 16),
 
+        // 资金 BR（入口放设置页，不在账单页显眼位置）
+        Card(
+          elevation: 1,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: const Icon(Icons.account_balance_wallet_outlined,
+                color: AppColors.seed),
+            title: const Text('资金 BR'),
+            subtitle: Text(
+              _brSubtitle(context),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BankrollDetailPage(),
+                ),
+              );
+            },
+          ),
+        ),
         const SizedBox(height: 16),
 
         // 数据导出

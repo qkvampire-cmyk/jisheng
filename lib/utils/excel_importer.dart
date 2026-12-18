@@ -18,6 +18,10 @@ class ImportResult {
   /// 兑换表处理情况（诊断用：找到哪张表/解析成功几条），弹窗里直接展示
   final String? exchangeInfo;
 
+  /// 资金 BR 基准（换机还原用；老文件/未设置 BR 时为 null）
+  final double? bankrollAnchorValue;
+  final DateTime? bankrollAnchorTime;
+
   ImportResult({
     required this.newRecords,
     required this.duplicateCount,
@@ -27,6 +31,8 @@ class ImportResult {
     this.exchangeDuplicateCount = 0,
     this.errorMessage,
     this.exchangeInfo,
+    this.bankrollAnchorValue,
+    this.bankrollAnchorTime,
   });
 }
 
@@ -170,6 +176,24 @@ class ExcelImporter {
         }
       }
 
+      // ===== 资金 BR 基准 sheet 解析（换机还原；老文件没有这张表则忽略）=====
+      double? brAnchorValue;
+      DateTime? brAnchorTime;
+      final brEntry = _findBankrollSheet(excel);
+      if (brEntry != null) {
+        for (final row in brEntry.value.rows) {
+          final first =
+              row.isNotEmpty ? (row[0]?.value?.toString().trim() ?? '') : '';
+          if (first.isEmpty) continue;
+          final second = row.length > 1 ? row[1] : null;
+          if (first.contains('基准金额')) {
+            brAnchorValue = _cellNum(second);
+          } else if (first.contains('基准时间')) {
+            brAnchorTime = _cellDateTime(second);
+          }
+        }
+      }
+
       // 从表头下一行开始解析数据
       final headerIndex = sheet.rows.indexOf(headerRow);
       for (int i = headerIndex + 1; i < sheet.rows.length; i++) {
@@ -222,6 +246,8 @@ class ExcelImporter {
         newExchangeRecords: exchangeRecords,
         exchangeDuplicateCount: exchangeDupCount,
         exchangeInfo: exchangeInfo,
+        bankrollAnchorValue: brAnchorValue,
+        bankrollAnchorTime: brAnchorTime,
       );
     } catch (e) {
       return _error('文件解析失败：$e\n请确认文件是有效的 Excel 表格 (.xlsx) 格式');
@@ -585,6 +611,45 @@ class ExcelImporter {
       }
     }
     return null;
+  }
+
+  /// 查找资金 BR 基准 sheet（按名字含「资金」/「bankroll」/「br」）
+  static MapEntry<String, Sheet>? _findBankrollSheet(Excel excel) {
+    for (final entry in excel.sheets.entries) {
+      final name = entry.key.trim().toLowerCase();
+      if (name.contains('资金') || name.contains('bankroll') || name == 'br') {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  /// 读取单元格数值（兼容不同版本 excel 包的 CellValue 包装 / 裸值）
+  static double? _cellNum(Data? cell) {
+    final v = cell?.value;
+    if (v == null) return null;
+    try {
+      // excel 4.x: Data.value 是 sealed CellValue 包装类，裸值在 .value 里
+      final inner = (v as dynamic).value;
+      if (inner is num) return inner.toDouble();
+      if (inner is String) {
+        return double.tryParse(
+            inner.trim().replaceAll(',', '').replaceAll('，', ''));
+      }
+    } catch (_) {}
+    return _parseDouble(v.toString());
+  }
+
+  /// 读取单元格日期（兼容 CellValue 包装 / 裸值）
+  static DateTime? _cellDateTime(Data? cell) {
+    final v = cell?.value;
+    if (v == null) return null;
+    try {
+      final inner = (v as dynamic).value;
+      if (inner is DateTime) return inner;
+      if (inner is String) return _parseDateTime(inner);
+    } catch (_) {}
+    return _parseDateTime(v.toString());
   }
 
   /// 找兑换表表头行（用兑换专用关键词打分，至少命中 2 个）

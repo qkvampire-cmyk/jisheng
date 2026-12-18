@@ -11,6 +11,8 @@ class ExcelExporter {
     List<PokerRecord> records,
     double exchangeRate, {
     List<ExchangeRecord> exchangeRecords = const [],
+    double? bankrollAnchorValue,
+    DateTime? bankrollAnchorTime,
   }) async {
     final excel = Excel.createExcel();
     final sheet = excel['PokerRecords'];
@@ -100,6 +102,22 @@ class ExcelExporter {
         DoubleCellValue(double.parse(r.actualRate.toStringAsFixed(4))),
         DoubleCellValue(r.fee),
         TextCellValue(r.remark ?? ''),
+      ]);
+    }
+
+    // 资金 BR 基准 sheet（换机还原用）：键值对表，刻意不出现「港币/人民币/汇率」
+    // 字样，避免被导入时误识别为兑换表
+    final brSheet = excel['资金BR'];
+    brSheet.appendRow([TextCellValue('项目'), TextCellValue('值')]);
+    if (bankrollAnchorValue != null && bankrollAnchorTime != null) {
+      brSheet.appendRow([
+        TextCellValue('基准金额'),
+        DoubleCellValue(bankrollAnchorValue),
+      ]);
+      brSheet.appendRow([
+        TextCellValue('基准时间'),
+        TextCellValue(
+            DateFormat('yyyy-MM-dd HH:mm').format(bankrollAnchorTime)),
       ]);
     }
 
