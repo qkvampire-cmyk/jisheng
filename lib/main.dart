@@ -5,6 +5,7 @@ import 'providers/exchange_provider.dart';
 import 'providers/table_timer_provider.dart';
 import 'providers/volatility_provider.dart';
 import 'providers/bankroll_provider.dart';
+import 'providers/hand_history_provider.dart';
 import 'pages/record_list_page.dart';
 import 'pages/stats_page.dart';
 import 'pages/settings_page.dart';
@@ -38,6 +39,9 @@ class PokerTrackerApp extends StatelessWidget {
         ),
         ChangeNotifierProvider(
           create: (_) => BankrollProvider()..init(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => HandHistoryProvider()..load(),
         ),
       ],
       child: MaterialApp(

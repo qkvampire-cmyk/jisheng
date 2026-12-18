@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/poker_record.dart';
 import '../providers/poker_provider.dart';
+import '../providers/hand_history_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_appbar.dart';
+import 'hand_list_page.dart';
 
 class RecordEditPage extends StatefulWidget {
   final PokerRecord? existingRecord;
@@ -15,11 +17,15 @@ class RecordEditPage extends StatefulWidget {
   /// 上桌计时累计休息分钟数（>0 时进页提示「已扣除」，让数字可溯源）
   final int restMinutes;
 
+  /// 打卡开始时间戳：保存新场次时把打卡期间记的牌谱挂到这条场次
+  final int? sessionKey;
+
   const RecordEditPage({
     super.key,
     this.existingRecord,
     this.initialDuration,
     this.restMinutes = 0,
+    this.sessionKey,
   });
 
   @override
@@ -207,6 +213,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
         : _blindController.text.trim();
 
     final provider = context.read<PokerProvider>();
+    final hhProvider = context.read<HandHistoryProvider>();
 
     // 计算录入时的离岸人民币金额
     final double? entryCnyAmount;
@@ -238,7 +245,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
 
     try {
       if (widget.existingRecord == null) {
-        await provider.addRecord(record);
+        final newId = await provider.addRecord(record);
+        if (widget.sessionKey != null) {
+          await hhProvider.linkSession(widget.sessionKey!, newId);
+        }
         // 记住本次选的地点，下次新增默认用这个
         await provider.setLastLocation(record.location);
         // 记住本次选的桌型
@@ -520,6 +530,8 @@ class _RecordEditPageState extends State<RecordEditPage> {
                           TextStyle(fontSize: 13, color: Colors.grey.shade400),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _buildHandHistoryRow(),
                 ],
               ),
             ),
@@ -585,6 +597,43 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 24),
           ],
         ),
+      ),
+    );
+  }
+
+  /// 牌谱入口（已保存的场次才能挂牌谱）：查看本场牌谱 / 补录一手
+  Widget _buildHandHistoryRow() {
+    final rec = widget.existingRecord;
+    if (rec?.id == null) return const SizedBox.shrink();
+    final hands = context.watch<HandHistoryProvider>();
+    final list = hands.forRecord(rec!.id!);
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: Colors.grey.shade300),
+      ),
+      child: ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+        leading: const Icon(Icons.style_outlined,
+            size: 20, color: AppColors.seed),
+        title: const Text('手牌牌谱（图）', style: TextStyle(fontSize: 13)),
+        subtitle: Text(
+          list.isEmpty ? '点这里补录本场的手牌牌谱' : '已记 ${list.length} 手 · 点击查看 / 补录',
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+        trailing: const Icon(Icons.chevron_right, size: 18),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  HandListPage(recordId: rec.id!, title: '本场牌谱'),
+            ),
+          );
+        },
       ),
     );
   }

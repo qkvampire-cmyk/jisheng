@@ -10,12 +10,14 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final bool centerTitle;
   final Widget? leading;
+  final List<Widget>? actions;
 
   const AppAppBar({
     super.key,
     required this.title,
     this.centerTitle = true,
     this.leading,
+    this.actions,
   });
 
   @override
@@ -25,6 +27,7 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       leading: leading,
+      actions: actions,
       centerTitle: centerTitle,
       elevation: 0,
       backgroundColor: AppColors.barTop,

@@ -13,6 +13,7 @@ import '../utils/excel_importer.dart';
 import '../theme/app_colors.dart';
 import 'bankroll_detail_page.dart';
 import 'exchange_list_page.dart';
+import 'hand_list_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -525,6 +526,31 @@ class _SettingsPageState extends State<SettingsPage> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const ExchangeListPage(),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 牌谱记录（手牌图，入口放设置页保持低调）
+        Card(
+          elevation: 1,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: const Icon(Icons.style_outlined, color: AppColors.seed),
+            title: const Text('牌谱记录'),
+            subtitle: const Text(
+              '一手一手记关键牌 · 可生成牌谱图分享',
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const HandListPage(title: '牌谱记录'),
                 ),
               );
             },

@@ -21,17 +21,44 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
     );
   }
 
+  /// 手牌牌谱表（v6）：一场可多手，动作以 JSON 事件流存（见 utils/hand_engine.dart）
+  static const String _handHistoriesSql = '''
+    CREATE TABLE IF NOT EXISTS hand_histories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      record_id INTEGER,
+      session_key INTEGER,
+      played_at INTEGER NOT NULL,
+      table_size INTEGER NOT NULL DEFAULT 8,
+      blinds TEXT NOT NULL DEFAULT '50/100',
+      ante_bb REAL NOT NULL DEFAULT 0,
+      str_bb REAL NOT NULL DEFAULT 0,
+      hero_seat TEXT NOT NULL DEFAULT 'BTN',
+      effective_bb REAL NOT NULL DEFAULT 100,
+      hero_cards TEXT NOT NULL DEFAULT '',
+      events_json TEXT NOT NULL DEFAULT '[]',
+      result_bb REAL NOT NULL DEFAULT 0,
+      winner_seat TEXT,
+      villain_cards TEXT,
+      note TEXT,
+      is_draft INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER,
+      updated_at INTEGER
+    )
+  ''';
+
   /// 打开后自检表结构：把历史上漏建的列补齐。
   /// 旧库靠 onUpgrade 逐版升级，而全新安装只走 onCreate——曾因 onCreate 少了
   /// cny_amount 导致新机（朋友的安卓机）一保存就报 no column named cny_amount。
   Future<void> _onOpen(Database db) async {
+    // 牌谱表自检（新装 / 老库都补齐，防表结构漂移）
+    await db.execute(_handHistoriesSql);
     await _ensureColumns(db, 'poker_records', const <String, String>{
       'cny_amount': 'REAL',
       'table_type': 'TEXT',
@@ -117,6 +144,9 @@ class DatabaseHelper {
         direction TEXT NOT NULL DEFAULT 'hkd2cny'
       )
     ''');
+
+    // 手牌牌谱表（v6）
+    await db.execute(_handHistoriesSql);
   }
 
   // ========== 账目记录操作 ==========
@@ -219,6 +249,9 @@ class DatabaseHelper {
         'direction': "TEXT NOT NULL DEFAULT 'hkd2cny'",
       });
     }
+    if (oldVersion < 6) {
+      await db.execute(_handHistoriesSql);
+    }
   }
 
   Future<int> addLocation(String name) async {
@@ -286,5 +319,47 @@ class DatabaseHelper {
     final rows =
         await db.rawQuery('SELECT MAX(trip_id) AS m FROM poker_records');
     return (rows.first['m'] as int?) ?? 0;
+  }
+
+  // ========== 手牌牌谱（hand_histories）==========
+
+  Future<int> insertHand(Map<String, dynamic> map) async {
+    final db = await database;
+    return await db.insert('hand_histories', map..remove('id'));
+  }
+
+  Future<int> updateHand(Map<String, dynamic> map) async {
+    final db = await database;
+    return await db.update(
+      'hand_histories',
+      map,
+      where: 'id = ?',
+      whereArgs: [map['id']],
+    );
+  }
+
+  Future<int> deleteHand(int id) async {
+    final db = await database;
+    return await db.delete(
+      'hand_histories',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getAllHandRows() async {
+    final db = await database;
+    return db.query('hand_histories', orderBy: 'played_at DESC, id DESC');
+  }
+
+  /// 场次保存后：把打卡期间记录的牌谱挂到这条场次记录上
+  Future<int> linkHandsToRecord(int sessionKey, int recordId) async {
+    final db = await database;
+    return db.update(
+      'hand_histories',
+      {'record_id': recordId},
+      where: 'session_key = ? AND record_id IS NULL',
+      whereArgs: [sessionKey],
+    );
   }
 }

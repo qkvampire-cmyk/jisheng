@@ -9,6 +9,7 @@ import '../providers/poker_provider.dart';
 import '../providers/table_timer_provider.dart';
 import '../theme/app_colors.dart';
 import 'record_edit_page.dart';
+import 'hand_list_page.dart';
 
 class RecordListPage extends StatefulWidget {
   const RecordListPage({super.key});
@@ -847,6 +848,23 @@ class _TableTimerBarState extends State<_TableTimerBar> {
               ),
             ),
           ),
+          IconButton(
+            tooltip: '本场牌谱',
+            padding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            onPressed: () {
+              final ms = timer.startTime?.millisecondsSinceEpoch;
+              if (ms == null) return;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => HandListPage(sessionKey: ms, title: '本场牌谱'),
+                ),
+              );
+            },
+            icon: Icon(Icons.style_outlined, size: 18, color: sub),
+          ),
           SizedBox(
             height: 28,
             child: OutlinedButton(
@@ -925,6 +943,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
       if (action == null) return; // 点外部关闭 → 保持计时
     }
 
+    final sessionKey = timer.startTime?.millisecondsSinceEpoch;
     final snap = timer.snapshot(); // 记账未保存时恢复用
     final duration = await timer.stop();
     if (!context.mounted) return;
@@ -934,6 +953,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
         builder: (_) => RecordEditPage(
           initialDuration: duration.inMinutes / 60.0,
           restMinutes: rest.inMinutes,
+          sessionKey: sessionKey,
         ),
       ),
     );

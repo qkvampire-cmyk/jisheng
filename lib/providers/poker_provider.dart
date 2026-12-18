@@ -151,7 +151,7 @@ class PokerProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> addRecord(PokerRecord record) async {
+  Future<int> addRecord(PokerRecord record) async {
     var r = record;
     // 行程已封顶：新记录自动开启新行程，并解除封顶
     if (_tripEnded) {
@@ -161,8 +161,9 @@ class PokerProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('trip_ended', false);
     }
-    await _db.insertRecord(r);
+    final id = await _db.insertRecord(r);
     await loadRecords();
+    return id;
   }
 
   Future<void> updateRecord(PokerRecord record) async {

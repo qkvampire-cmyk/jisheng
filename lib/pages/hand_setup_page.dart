@@ -1,0 +1,428 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/hand_history.dart';
+import '../providers/hand_history_provider.dart';
+import '../theme/app_colors.dart';
+import '../utils/hand_engine.dart';
+import '../widgets/app_appbar.dart';
+import '../widgets/card_picker.dart';
+import '../widgets/number_pad_sheet.dart';
+import '../widgets/playing_card.dart';
+import '../widgets/poker_table.dart';
+import 'hand_recorder_page.dart';
+
+/// 记录一手牌 · 准备页
+///
+/// 8 人桌点座位选位置 → 有效筹码 100/150/200/300BB → 盲注（记住上次）→
+/// 选填 ANTE / STR → 底部 52 张牌键盘点两张手牌 → 开始记录。
+class HandSetupPage extends StatefulWidget {
+  /// 挂到某条场次记录（场次编辑页补录用）
+  final int? recordId;
+
+  /// 挂到打卡中的场次（打卡开始时间戳）
+  final int? sessionKey;
+
+  const HandSetupPage({super.key, this.recordId, this.sessionKey});
+
+  @override
+  State<HandSetupPage> createState() => _HandSetupPageState();
+}
+
+class _HandSetupPageState extends State<HandSetupPage> {
+  late String _heroSeat;
+  late double _effBb;
+  late String _blinds;
+  late String _anteMode; // none | ante | str
+  late double _anteBb;
+  late double _strBb;
+  final List<String> _heroCards = [];
+  bool _starting = false;
+
+  static const List<double> _effOptions = [100, 150, 200, 300];
+  static const List<String> _blindOptions = ['50/100', '100/200', '200/400'];
+
+  @override
+  void initState() {
+    super.initState();
+    final p = context.read<HandHistoryProvider>();
+    _heroSeat = kPositions.contains(p.lastSeat) ? p.lastSeat : 'BTN';
+    _effBb = p.lastEffBb > 0 ? p.lastEffBb : 100;
+    _blinds = p.lastBlinds.isNotEmpty ? p.lastBlinds : '50/100';
+    _anteBb = p.lastAnteBb > 0 ? p.lastAnteBb : 0.5;
+    _strBb = p.lastStrBb > 0 ? p.lastStrBb : 2;
+    _anteMode = p.lastAnteBb > 0
+        ? 'ante'
+        : (p.lastStrBb > 0 ? 'str' : 'none');
+  }
+
+  Future<void> _start() async {
+    if (_starting) return;
+    if (_heroCards.length < 2) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('请先选择两张手牌')));
+      return;
+    }
+    setState(() => _starting = true);
+    final provider = context.read<HandHistoryProvider>();
+    final anteBb = _anteMode == 'ante' ? _anteBb : 0.0;
+    final strBb = _anteMode == 'str' ? _strBb : 0.0;
+    await provider.saveLastSetup(
+      blinds: _blinds,
+      effBb: _effBb,
+      seat: _heroSeat,
+      anteBb: anteBb,
+      strBb: strBb,
+    );
+    final hand = HandHistory(
+      recordId: widget.recordId,
+      sessionKey: widget.sessionKey,
+      playedAt: DateTime.now(),
+      tableSize: 8,
+      blinds: _blinds,
+      anteBb: anteBb,
+      strBb: strBb,
+      heroSeat: _heroSeat,
+      effectiveBb: _effBb,
+      heroCards: cardsToStr(_heroCards),
+      events: const [],
+      resultBb: 0,
+      isDraft: true,
+    );
+    final id = await provider.addHand(hand);
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HandRecorderPage(hand: hand.copyWith(id: id)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: const AppAppBar(title: '记一手牌'),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+        children: [
+          PokerTable(
+            height: 242,
+            seatWidth: 62,
+            seatHeight: 46,
+            onTapSeat: (seat) => setState(() => _heroSeat = seat),
+            center: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${positionCn(_heroSeat)} · ${fmtBb(_effBb)}BB',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '点座位选你的位置',
+                  style: TextStyle(
+                      fontSize: 10, color: Colors.white.withValues(alpha: 0.5)),
+                ),
+              ],
+            ),
+            seatBuilder: (ctx, seat) {
+              final selected = seat == _heroSeat;
+              return Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.seed
+                          : Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: selected
+                            ? Colors.amber.shade300
+                            : Colors.white.withValues(alpha: 0.25),
+                        width: selected ? 1.5 : 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      positionCn(seat),
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (selected)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '我',
+                        style: TextStyle(
+                          fontSize: 9,
+                          color: Colors.amber.shade300,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          _sectionTitle('有效筹码'),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final v in _effOptions)
+                _chip('${fmtBb(v)}BB', (_effBb - v).abs() < 0.01, () {
+                  setState(() => _effBb = v);
+                }),
+              _chip(
+                _effOptions.any((v) => (v - _effBb).abs() < 0.01)
+                    ? '自定义'
+                    : '${fmtBb(_effBb)}BB',
+                !_effOptions.any((v) => (v - _effBb).abs() < 0.01),
+                () async {
+                  final v = await showNumberPad(context,
+                      title: '有效筹码 (BB)', initial: _effBb, suffix: 'BB');
+                  if (v != null && v > 0) setState(() => _effBb = v);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _sectionTitle('盲注'),
+              const Spacer(),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final b in _blindOptions)
+                    _chip(b, _blinds == b, () => setState(() => _blinds = b)),
+                  _chip(
+                    _blindOptions.contains(_blinds) ? '自定义' : _blinds,
+                    !_blindOptions.contains(_blinds),
+                    _editBlinds,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _sectionTitle('前注 / 抓头'),
+              const Spacer(),
+              Wrap(
+                spacing: 6,
+                children: [
+                  _chip('无', _anteMode == 'none',
+                      () => setState(() => _anteMode = 'none')),
+                  _chip(
+                    _anteMode == 'ante'
+                        ? 'ANTE ${fmtBb(_anteBb)}BB'
+                        : 'ANTE',
+                    _anteMode == 'ante',
+                    () => setState(() => _anteMode = 'ante'),
+                  ),
+                  _chip(
+                    _anteMode == 'str' ? 'STR ${fmtBb(_strBb)}BB' : 'STR',
+                    _anteMode == 'str',
+                    () => setState(() => _anteMode = 'str'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (_anteMode != 'none')
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  Text(
+                    _anteMode == 'ante' ? '每人前注' : '枪口抓头到',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    onPressed: () async {
+                      final v = await showNumberPad(
+                        context,
+                        title: _anteMode == 'ante' ? '前注 (BB)' : '抓头 (BB)',
+                        initial: _anteMode == 'ante' ? _anteBb : _strBb,
+                        suffix: 'BB',
+                      );
+                      if (v != null && v > 0) {
+                        setState(() {
+                          if (_anteMode == 'ante') {
+                            _anteBb = v;
+                          } else {
+                            _strBb = v;
+                          }
+                        });
+                      }
+                    },
+                    child: Text(
+                      '${fmtBb(_anteMode == 'ante' ? _anteBb : _strBb)} BB',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _sectionTitle('我的手牌'),
+              const SizedBox(width: 10),
+              PlayingCard(
+                card: _heroCards.isNotEmpty ? _heroCards[0] : '',
+                width: 34,
+                height: 46,
+              ),
+              const SizedBox(width: 4),
+              PlayingCard(
+                card: _heroCards.length > 1 ? _heroCards[1] : '',
+                width: 34,
+                height: 46,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _heroCards.isEmpty
+                      ? '点下面的牌选择（点已选的牌可取消）'
+                      : _heroCards
+                          .map(cardLabel)
+                          .join(' '),
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          CardPickerGrid(
+            cellHeight: 36,
+            disabled: const {},
+            selected: _heroCards.toSet(),
+            onPick: (card) {
+              if (_heroCards.length >= 2) return;
+              setState(() => _heroCards.add(card));
+            },
+            onSelectedTap: (card) {
+              setState(() => _heroCards.remove(card));
+            },
+          ),
+          const SizedBox(height: 6),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: SizedBox(
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _starting ? null : _start,
+              child: Text(
+                _heroCards.length < 2 ? '开始记录（先选 2 张手牌）' : '开始记录 ▸',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String t) {
+    return Text(
+      t,
+      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+    );
+  }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.seed.withValues(alpha: 0.12)
+              : AppColors.surfaceTint,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: selected ? AppColors.seed : Colors.grey.shade300),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppColors.seed : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editBlinds() async {
+    final parts = _blinds.split('/');
+    final sbCtrl = TextEditingController(text: parts.isNotEmpty ? parts[0] : '');
+    final bbCtrl =
+        TextEditingController(text: parts.length > 1 ? parts[1] : '');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('自定义盲注'),
+        content: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: sbCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '小盲'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: bbCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: '大盲'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确定'),
+          ),
+        ],
+      ),
+    );
+    if (saved == true) {
+      final sb = double.tryParse(sbCtrl.text.trim());
+      final bb = double.tryParse(bbCtrl.text.trim());
+      if (sb != null && bb != null && sb > 0 && bb > 0 && bb >= sb) {
+        setState(() => _blinds =
+            '${sb == sb.roundToDouble() ? sb.toStringAsFixed(0) : fmtBb(sb)}/${bb == bb.roundToDouble() ? bb.toStringAsFixed(0) : fmtBb(bb)}');
+      }
+    }
+  }
+}
