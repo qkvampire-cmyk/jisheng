@@ -228,16 +228,36 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
   // ---- 迷你牌桌 ----
 
   Widget _buildMiniTable(HandState state) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF16261F), Color(0xFF0A1510)],
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: PokerTable(
-        height: 206,
+        height: 214,
         seatWidth: 62,
-        seatHeight: 52,
+        seatHeight: 56,
         seatBuilder: (ctx, seat) => _miniSeat(state, seat),
         center: _miniCenter(state),
       ),
     );
+  }
+
+  /// 翻前还没行动的盲注位显示已贴的盲注
+  String _seatPostTag(HandState state, String seat) {
+    if (state.street != 0 || state.folded.contains(seat)) return '';
+    if (seat == 'SB') return 'POST 0.5';
+    if (seat == 'BB') return 'POST 1';
+    if (_setup.strBb > 0 && seat == 'UTG') {
+      return 'POST ${fmtBb(_setup.strBb)}';
+    }
+    return '';
   }
 
   Widget _miniSeat(HandState state, String seat) {
@@ -246,9 +266,12 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final isActor = state.phase == 'action' && state.actor == seat;
     final row = state.currentStreetRowOf(seat);
     final actionText = row == null ? '' : actionShortCn(row.action, row.amount);
+    final postTag = row == null ? _seatPostTag(state, seat) : '';
+    final tag = actionText.isNotEmpty ? actionText : postTag;
+    final isPost = actionText.isEmpty && postTag.isNotEmpty;
     final heroCards = parseCards(_setup.heroCards);
     return Opacity(
-      opacity: folded ? 0.42 : 1.0,
+      opacity: folded ? 0.4 : 1.0,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: row == null ? null : () => _jumpTo(row.eventIndex),
@@ -277,34 +300,47 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             ),
             const SizedBox(height: 2),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 color: isActor
-                    ? AppColors.seed
-                    : Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(5),
+                    ? const Color(0xFF1F7A4D)
+                    : const Color(0xFF16382B),
+                borderRadius: BorderRadius.circular(6),
                 border: Border.all(
-                  color: isHero ? Colors.amber.shade300 : Colors.white24,
-                  width: isHero ? 1.2 : 0.6,
+                  color: isActor
+                      ? Colors.amber.shade300
+                      : (isHero
+                          ? Colors.amber.shade300
+                          : const Color(0xFF3E6452)),
+                  width: isActor ? 1.4 : (isHero ? 1.1 : 0.7),
                 ),
               ),
               child: Text(
                 positionCn(seat),
                 style: TextStyle(
                   fontSize: 8.5,
-                  color: Colors.white,
-                  fontWeight: isActor ? FontWeight.w700 : FontWeight.w500,
+                  color: isActor ? Colors.white : const Color(0xFFE8F2EC),
+                  fontWeight: isActor ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
             ),
-            if (actionText.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
+            if (tag.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                decoration: BoxDecoration(
+                  color: isPost
+                      ? const Color(0xFF23362C)
+                      : const Color(0xFF3A2F12),
+                  borderRadius: BorderRadius.circular(4),
+                ),
                 child: Text(
-                  actionText,
+                  tag,
                   style: TextStyle(
-                    fontSize: 8.5,
-                    color: Colors.amber.shade200,
+                    fontSize: 8,
+                    color: isPost
+                        ? const Color(0xFFA9C2B3)
+                        : const Color(0xFFFFD54F),
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -477,17 +513,15 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         : (state.currentMax > 0 ? '' : '无人下注 · 可过牌或下注');
     return Column(
       children: [
-        Expanded(
-          child: Center(
-            child: _promptBox(
-              topLine:
-                  '${kStreetLabelsCn[state.street]} · 底池 ${fmtBb(state.pot)} BB',
-              mainLine: '${positionCn(actor)}${isHero ? '（我）' : ''} 行动',
-              subLine: subLine,
-              hero: isHero,
-            ),
-          ),
+        const Spacer(),
+        _promptBox(
+          topLine:
+              '${kStreetLabelsCn[state.street]} · 底池 ${fmtBb(state.pot)} BB',
+          mainLine: '${positionCn(actor)}${isHero ? '（我）' : ''} 行动',
+          subLine: subLine,
+          hero: isHero,
         ),
+        const SizedBox(height: 10),
         if (_betMode == null)
           _buildMainButtons(state)
         else

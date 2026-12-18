@@ -12,6 +12,7 @@ class PokerTable extends StatelessWidget {
   final Widget Function(BuildContext context, String seat) seatBuilder;
   final Widget center;
   final void Function(String seat)? onTapSeat;
+  final bool showDealerButton;
 
   const PokerTable({
     super.key,
@@ -21,6 +22,7 @@ class PokerTable extends StatelessWidget {
     required this.seatBuilder,
     required this.center,
     this.onTapSeat,
+    this.showDealerButton = true,
   });
 
   @override
@@ -101,10 +103,56 @@ class PokerTable extends StatelessWidget {
                 ),
               ),
               Positioned.fill(child: Center(child: center)),
+              // 庄位 D 牌子（3D 圆片，摆在庄位座位内侧）
+              if (showDealerButton)
+                Positioned(
+                  left: (cx - seatWidth * 0.62 - 9).clamp(0.0, math.max(0.0, w - 18)).toDouble(),
+                  top: (cy + ry - seatHeight * 0.55 - 9).clamp(0.0, math.max(0.0, h - 18)).toDouble(),
+                  child: const _DealerButton(),
+                ),
               ...seats,
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// 庄位 D 圆片（白底渐变 + 深字 + 阴影，做出一点立体感）
+class _DealerButton extends StatelessWidget {
+  const _DealerButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 19,
+      height: 19,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFFFFF), Color(0xFFD5CEC0)],
+        ),
+        border: Border.all(color: const Color(0xFF8C8272), width: 0.8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 2.5,
+            offset: const Offset(0, 1.5),
+          ),
+        ],
+      ),
+      alignment: Alignment.center,
+      child: const Text(
+        'D',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w900,
+          color: Color(0xFF2B2B2B),
+          height: 1.0,
+        ),
       ),
     );
   }

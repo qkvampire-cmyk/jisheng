@@ -105,11 +105,21 @@ class _HandSetupPageState extends State<HandSetupPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
         children: [
-          PokerTable(
-            height: 242,
-            seatWidth: 62,
-            seatHeight: 46,
-            onTapSeat: (seat) => setState(() => _heroSeat = seat),
+          Container(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF16261F), Color(0xFF0A1510)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: PokerTable(
+              height: 236,
+              seatWidth: 62,
+              seatHeight: 48,
+              onTapSeat: (seat) => setState(() => _heroSeat = seat),
             center: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -139,22 +149,25 @@ class _HandSetupPageState extends State<HandSetupPage> {
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                       color: selected
-                          ? AppColors.seed
-                          : Colors.white.withValues(alpha: 0.16),
+                          ? const Color(0xFF1F7A4D)
+                          : const Color(0xFF16382B),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: selected
                             ? Colors.amber.shade300
-                            : Colors.white.withValues(alpha: 0.25),
-                        width: selected ? 1.5 : 0.8,
+                            : const Color(0xFF3E6452),
+                        width: selected ? 1.5 : 0.7,
                       ),
                     ),
                     child: Text(
                       positionCn(seat),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9.5,
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                        color: selected
+                            ? Colors.white
+                            : const Color(0xFFE8F2EC),
+                        fontWeight:
+                            selected ? FontWeight.w800 : FontWeight.w600,
                       ),
                     ),
                   ),
@@ -173,6 +186,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
                 ],
               );
             },
+            ),
           ),
           const SizedBox(height: 8),
           _sectionTitle('有效筹码'),

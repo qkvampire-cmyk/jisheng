@@ -248,7 +248,61 @@ class HandShareCard extends StatelessWidget {
               padding: EdgeInsets.only(top: 2),
               child: Text('—', style: TextStyle(fontSize: 9, color: _sub)),
             ),
+          if (s == 0) ..._postBlocks(),
           for (final r in rows) _actionBlock(r),
+        ],
+      ),
+    );
+  }
+
+  /// 翻前列顶部：盲注 / 前注 / 抓头的 POST 记录
+  List<Widget> _postBlocks() {
+    final blocks = <Widget>[];
+    if (hand.anteBb > 0) {
+      blocks.add(_smallBlock('ALL', '前注 ${fmtBb(hand.anteBb)} BB', hand.anteBb));
+    }
+    if (hand.strBb > 0) {
+      blocks.add(_smallBlock('UTG', 'STR ${fmtBb(hand.strBb)} BB', hand.strBb));
+    }
+    blocks.add(_smallBlock('SB', 'POST 0.5 BB', 0.5));
+    blocks.add(_smallBlock('BB', 'POST 1 BB', 1.0));
+    return blocks;
+  }
+
+  Widget _smallBlock(String seat, String text, double amountBb) {
+    final hkd = amountBb * hand.setup.bbHkd;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            seat,
+            style: const TextStyle(
+                fontSize: 7, fontWeight: FontWeight.w800, color: _sub),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w600,
+              height: 1.15,
+              color: _sub.withValues(alpha: 0.95),
+            ),
+          ),
+          Text(
+            '(${hkd.toStringAsFixed(0)})',
+            style: TextStyle(
+              fontSize: 7.5,
+              color: _sub.withValues(alpha: 0.7),
+            ),
+          ),
         ],
       ),
     );
