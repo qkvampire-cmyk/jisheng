@@ -284,9 +284,9 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         borderRadius: BorderRadius.circular(16),
       ),
       child: PokerTable(
-        height: 214,
+        height: 232,
         seatWidth: 62,
-        seatHeight: 56,
+        seatHeight: 64,
         seatBuilder: (ctx, seat) => _miniSeat(state, seat),
         center: _miniCenter(state),
       ),
@@ -315,6 +315,9 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final isPost = actionText.isEmpty && postTag.isNotEmpty;
     final heroCards = parseCards(_setup.heroCards);
     final shown = state.shownCards[seat];
+    // 该座位当前后手（起始筹码 − 已投入），每次行动后实时变化
+    final remaining = _setup.stackOf(seat) - (state.contrib[seat] ?? 0);
+    final remText = fmtBb(remaining < 0 ? 0 : remaining);
     return Opacity(
       opacity: folded ? 0.4 : 1.0,
       child: GestureDetector(
@@ -370,13 +373,28 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                   width: isActor ? 1.4 : (isHero ? 1.1 : 0.7),
                 ),
               ),
-              child: Text(
-                positionCn(seat),
-                style: TextStyle(
-                  fontSize: 8.5,
-                  color: isActor ? Colors.white : AppColors.feltSeatText,
-                  fontWeight: isActor ? FontWeight.w800 : FontWeight.w600,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    positionCn(seat),
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      color: isActor ? Colors.white : AppColors.feltSeatText,
+                      fontWeight: isActor ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${remText}BB',
+                    style: TextStyle(
+                      fontSize: 7.5,
+                      height: 1.15,
+                      color: (isActor ? Colors.white : AppColors.feltSeatText)
+                          .withValues(alpha: 0.85),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
             if (tag.isNotEmpty)
