@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
+import '../providers/privacy_provider.dart';
 import '../providers/volatility_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/volatility_calculator.dart';
@@ -41,6 +42,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
     final volProvider = context.watch<VolatilityProvider>();
+    final hidden = context.watch<PrivacyProvider>().hidden;
     final records = provider.filteredRecords;
 
     if (records.isEmpty) {
@@ -94,7 +96,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
               ),
               SizedBox(
                 height: 320,
-                child: _VolatilityChart(result),
+                child: _VolatilityChart(result, hidden),
               ),
             ],
           ),
@@ -107,11 +109,19 @@ class _VolatilityPageState extends State<VolatilityPage> {
             Expanded(
               child: _MetricCard(
                 label: '累计盈亏',
-                value: '${result.totalHkd >= 0 ? '+' : '-'}'
-                    '${result.totalHkd.abs().toStringAsFixed(0)}',
-                subtitle: '${result.totalBb >= 0 ? '+' : '-'}'
-                    '${result.totalBb.abs().toStringAsFixed(0)}bb',
-                color: result.totalHkd >= 0 ? AppColors.win : AppColors.loss,
+                value: hidden
+                    ? kMaskedNumber
+                    : '${result.totalHkd >= 0 ? '+' : '-'}'
+                        '${result.totalHkd.abs().toStringAsFixed(0)}',
+                subtitle: hidden
+                    ? kMaskedNumber
+                    : '${result.totalBb >= 0 ? '+' : '-'}'
+                        '${result.totalBb.abs().toStringAsFixed(0)}bb',
+                color: hidden
+                    ? AppColors.textSecondary
+                    : (result.totalHkd >= 0
+                        ? AppColors.win
+                        : AppColors.loss),
               ),
             ),
             const SizedBox(width: 8),
@@ -120,11 +130,15 @@ class _VolatilityPageState extends State<VolatilityPage> {
                 label: '当前回撤',
                 value: result.drawdownHkd <= 0.5
                     ? '—'
-                    : '-${result.drawdownHkd.toStringAsFixed(0)}',
+                    : (hidden
+                        ? kMaskedNumber
+                        : '-${result.drawdownHkd.toStringAsFixed(0)}'),
                 subtitle: result.currentDrawdown > 0.5
-                    ? '-${result.currentDrawdown.toStringAsFixed(0)}bb'
+                    ? (hidden
+                        ? kMaskedNumber
+                        : '-${result.currentDrawdown.toStringAsFixed(0)}bb')
                     : null,
-                color: result.drawdownHkd > 0.5
+                color: result.drawdownHkd > 0.5 && !hidden
                     ? AppColors.loss
                     : AppColors.textPrimary,
               ),
@@ -176,7 +190,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _diagnosis(result),
+                    _diagnosis(result, hidden),
                     style: const TextStyle(
                         fontSize: 14,
                         height: 1.5,
@@ -289,7 +303,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
     );
   }
 
-  String _diagnosis(VolatilityResult r) {
+  String _diagnosis(VolatilityResult r, bool hidden) {
     if (r.insufficient) {
       return '样本不足（有效 ${r.sessionCount} 场），曲线仅供参考；记录越多越准。';
     }
@@ -297,16 +311,17 @@ class _VolatilityPageState extends State<VolatilityPage> {
       return '当前处于累计盈亏历史高点，无回撤。继续按计划打即可。';
     }
     final pct = (r.drawdownProb * 100).toStringAsFixed(1);
-    final ddHkd = r.drawdownHkd.toStringAsFixed(0);
-    final ddBb = r.currentDrawdown.toStringAsFixed(0);
+    final ddHkd = hidden ? kMaskedNumber : '-${r.drawdownHkd.toStringAsFixed(0)} HKD';
+    final ddBb = hidden ? kMaskedNumber : '-${r.currentDrawdown.toStringAsFixed(0)} bb';
+    final ddTxt = hidden ? '$kMaskedNumber HKD（$kMaskedNumber bb）' : '${ddHkd}（$ddBb）';
     final muTxt = r.mu.toStringAsFixed(0);
     if (r.drawdownProb > 0.1) {
-      return '当前回撤 -$ddHkd HKD（-$ddBb bb），按真实赢率 $muTxt bb/100，出现概率约 $pct%，属常见波动，无需调整。';
+      return '当前回撤 $ddTxt，按真实赢率 $muTxt bb/100，出现概率约 $pct%，属常见波动，无需调整。';
     }
     if (r.drawdownProb > 0.02) {
-      return '当前回撤 -$ddHkd HKD（-$ddBb bb），出现概率约 $pct%，偏深下风但仍在正常范围。';
+      return '当前回撤 $ddTxt，出现概率约 $pct%，偏深下风但仍在正常范围。';
     }
-    return '当前回撤 -$ddHkd HKD（-$ddBb bb），出现概率仅 $pct%，已超出正常波动范围，建议检查打法或换环境。';
+    return '当前回撤 $ddTxt，出现概率仅 $pct%，已超出正常波动范围，建议检查打法或换环境。';
   }
 
   String _footnote(
@@ -503,8 +518,9 @@ class _LegendDash extends StatelessWidget {
 /// 插值等于编造数字）。横向手势归图表，纵向留给外层 ListView 滚动。
 class _VolatilityChart extends StatefulWidget {
   final VolatilityResult result;
+  final bool hidden;
 
-  const _VolatilityChart(this.result);
+  const _VolatilityChart(this.result, this.hidden);
 
   @override
   State<_VolatilityChart> createState() => _VolatilityChartState();
@@ -532,7 +548,7 @@ class _VolatilityChartState extends State<_VolatilityChart> {
         onTapUp: (_) => _touch.value = null,
         onTapCancel: () => _touch.value = null,
         child: CustomPaint(
-          painter: _VolatilityChartPainter(widget.result, _touch),
+          painter: _VolatilityChartPainter(widget.result, _touch, widget.hidden),
           size: Size(constraints.maxWidth, constraints.maxHeight),
         ),
       ),
@@ -547,6 +563,9 @@ class _VolatilityChartPainter extends CustomPainter {
   /// 手指位置（null = 没在滑），走 repaint 通道：手指移动只重绘图表，不重建列表
   final ValueListenable<Offset?> touch;
 
+  /// 金额隐私遮罩：隐藏图上刻度/峰值/读数气泡的数字
+  final bool hidden;
+
   // 莫兰迪调
   static const _curve = AppColors.barText; // 暖深灰
   static const _evLine = AppColors.textSecondary; // 加深，与零线明确区分
@@ -554,7 +573,7 @@ class _VolatilityChartPainter extends CustomPainter {
   static const _ddFill = Color(0x1ADC2626); // 当前回撤区间填充 10% 红（AppColors.loss 10%）
   static const _sessionDot = Color(0x406B7280); // 每场结束点 25% 灰
 
-  _VolatilityChartPainter(this.r, this.touch) : super(repaint: touch);
+  _VolatilityChartPainter(this.r, this.touch, this.hidden) : super(repaint: touch);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -735,8 +754,10 @@ class _VolatilityChartPainter extends CustomPainter {
       final delta = cum - r.cumBb[idx - 1];
       final line1 =
           '${date.month}/${date.day} · ${r.cumHands[idx].toStringAsFixed(0)} 手';
-      final line2 = '累计 ${cum >= 0 ? '+' : ''}${cum.toStringAsFixed(0)}bb'
-          ' · 本场 ${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(0)}bb';
+      final line2 = hidden
+          ? '累计 $kMaskedNumberbb · 本场 $kMaskedNumberbb'
+          : '累计 ${cum >= 0 ? '+' : ''}${cum.toStringAsFixed(0)}bb'
+              ' · 本场 ${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(0)}bb';
       final tp1 = TextPainter(
         text: TextSpan(
             text: line1,
@@ -789,7 +810,9 @@ class _VolatilityChartPainter extends CustomPainter {
 
     // Y：max / 0 / min（右对齐到绘图区左缘）
     void yTick(double v) {
-      tp.text = TextSpan(text: v.toStringAsFixed(0), style: labelStyle);
+      tp.text = TextSpan(
+          text: hidden ? kMaskedNumber : v.toStringAsFixed(0),
+          style: labelStyle);
       tp.layout();
       tp.paint(canvas, Offset(padL - 6 - tp.width, yOf(v) - 8));
     }
@@ -806,9 +829,8 @@ class _VolatilityChartPainter extends CustomPainter {
 
     // 峰值标注（白描边浮在曲线上，任何背景都可读；顶部没空间则翻到点下方）
     if (hasDrawdown || atNewHigh) {
-      final txt = hasDrawdown
-          ? '峰值 ${peakVal.toStringAsFixed(0)}'
-          : '新高 ${peakVal.toStringAsFixed(0)}';
+      final valTxt = hidden ? kMaskedNumber : peakVal.toStringAsFixed(0);
+      final txt = hasDrawdown ? '峰值 $valTxt' : '新高 $valTxt';
       const txtStyle = TextStyle(
           fontSize: 10.5,
           color: AppColors.textSecondary,
@@ -907,5 +929,5 @@ class _VolatilityChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _VolatilityChartPainter oldDelegate) =>
-      oldDelegate.r != r;
+      oldDelegate.r != r || oldDelegate.hidden != hidden;
 }

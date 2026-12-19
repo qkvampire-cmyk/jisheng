@@ -7,6 +7,7 @@ import '../models/record_segment.dart';
 import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
 import '../providers/table_timer_provider.dart';
+import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
 import 'record_edit_page.dart';
 import 'hand_list_page.dart';
@@ -33,6 +34,7 @@ class _RecordListPageState extends State<RecordListPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
+    final hidden = context.watch<PrivacyProvider>().hidden;
     final segments = provider.segments;
 
     return Column(
@@ -47,7 +49,7 @@ class _RecordListPageState extends State<RecordListPage> {
                   : _buildList(provider, segments),
         ),
         if (segments.isNotEmpty)
-          _buildBottomSummary(provider, _allRecords(segments)),
+          _buildBottomSummary(provider, _allRecords(segments), hidden),
       ],
     );
   }
@@ -273,13 +275,17 @@ class _RecordListPageState extends State<RecordListPage> {
     );
   }
 
-  Widget _buildBottomSummary(
-      PokerProvider provider, List<PokerRecord> records) {
+  Widget _buildBottomSummary(PokerProvider provider, List<PokerRecord> records,
+      bool hidden) {
     final sessions = provider.totalSessions(records);
     final netHKD = provider.totalNetProfitHKD(records);
     final netCNY = provider.totalNetProfitCNY(records);
-    final hkdColor = netHKD >= 0 ? AppColors.win : AppColors.loss;
-    final cnyColor = netCNY >= 0 ? AppColors.win : AppColors.loss;
+    final hkdColor = hidden
+        ? AppColors.textSecondary
+        : (netHKD >= 0 ? AppColors.win : AppColors.loss);
+    final cnyColor = hidden
+        ? AppColors.textSecondary
+        : (netCNY >= 0 ? AppColors.win : AppColors.loss);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -307,7 +313,9 @@ class _RecordListPageState extends State<RecordListPage> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${netHKD >= 0 ? '+' : ''}${netHKD.toStringAsFixed(0)} HKD',
+                    hidden
+                        ? '$kMaskedNumber HKD'
+                        : '${netHKD >= 0 ? '+' : ''}${netHKD.toStringAsFixed(0)} HKD',
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -320,7 +328,9 @@ class _RecordListPageState extends State<RecordListPage> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
+                    hidden
+                        ? '$kMaskedNumber CNY'
+                        : '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
                     style: TextStyle(
                         fontSize: 12,
                         color: cnyColor,
@@ -392,6 +402,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
   Widget build(BuildContext context) {
     final record = widget.record;
     final provider = context.read<PokerProvider>();
+    final hidden = context.watch<PrivacyProvider>().hidden;
     final rate = provider.exchangeRate;
     final isProfit = record.isProfit;
     final color = isProfit ? AppColors.win : AppColors.loss;
@@ -471,17 +482,21 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '${isProfit ? '+' : '-'}${hkdAmount.abs().toStringAsFixed(0)} HKD',
+                            hidden
+                                ? '$kMaskedNumber HKD'
+                                : '${isProfit ? '+' : '-'}${hkdAmount.abs().toStringAsFixed(0)} HKD',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
-                              color: color,
+                              color: hidden ? AppColors.textSecondary : color,
                               fontFeatures: AppColors.tabular,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${isProfit ? '+' : '-'}${cnyAmount.abs().toStringAsFixed(0)} CNY',
+                            hidden
+                                ? '$kMaskedNumber CNY'
+                                : '${isProfit ? '+' : '-'}${cnyAmount.abs().toStringAsFixed(0)} CNY',
                             style: TextStyle(
                                 fontSize: 11,
                                 color: AppColors.textMuted,
@@ -591,13 +606,15 @@ class _BreakBar extends StatelessWidget {
     this.onDragStopped,
   });
 
-  Widget _buildContent({bool floating = false}) {
+  Widget _buildContent({bool floating = false, bool hidden = false}) {
     final seg = segment;
     final label = seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}';
     final dateRange =
         '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)}';
     final net = seg.netHKD;
-    final netColor = net >= 0 ? AppColors.win : AppColors.loss;
+    final netColor = hidden
+        ? AppColors.textMuted
+        : (net >= 0 ? AppColors.win : AppColors.loss);
     final isUngrouped = seg.isUngrouped;
 
     return Container(
@@ -638,7 +655,9 @@ class _BreakBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            '${net >= 0 ? '+' : ''}${net.abs().toStringAsFixed(0)} HKD',
+            hidden
+                ? '$kMaskedNumber HKD'
+                : '${net >= 0 ? '+' : ''}${net.abs().toStringAsFixed(0)} HKD',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -664,23 +683,24 @@ class _BreakBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hidden = context.watch<PrivacyProvider>().hidden;
     if (lineAnchorId == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: _buildContent(),
+        child: _buildContent(hidden: hidden),
       );
     }
     return LongPressDraggable<int>(
       data: lineAnchorId,
       feedback: Material(
         type: MaterialType.transparency,
-        child: _buildContent(floating: true),
+        child: _buildContent(floating: true, hidden: hidden),
       ),
       childWhenDragging: Opacity(
         opacity: 0.3,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
-          child: _buildContent(),
+          child: _buildContent(hidden: hidden),
         ),
       ),
       onDragUpdate: onDragUpdate,
@@ -688,7 +708,7 @@ class _BreakBar extends StatelessWidget {
       onDraggableCanceled: (_, __) => onDragStopped?.call(),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
-        child: _buildContent(),
+        child: _buildContent(hidden: hidden),
       ),
     );
   }

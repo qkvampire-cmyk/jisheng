@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../models/record_segment.dart';
+import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
 
 /// 行程多选弹窗（-1 = 未分组）。确认返回选中 id 列表，取消返回 null。
@@ -15,6 +17,7 @@ Future<List<int>?> showTripPickerDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
+        final hidden = ctx.watch<PrivacyProvider>().hidden;
         return AlertDialog(
           title: const Text('选择行程'),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -33,7 +36,7 @@ Future<List<int>?> showTripPickerDialog(
                           fontSize: 14, fontWeight: FontWeight.w500),
                     ),
                     subtitle: Text(
-                      '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)} · ${seg.days}天 · ${seg.netHKD >= 0 ? '+' : ''}${seg.netHKD.abs().toStringAsFixed(0)} HKD',
+                      '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)} · ${seg.days}天 · ${hidden ? '$kMaskedNumber HKD' : '${seg.netHKD >= 0 ? '+' : ''}${seg.netHKD.abs().toStringAsFixed(0)} HKD'}',
                       style: const TextStyle(
                           fontSize: 11, color: AppColors.textMuted),
                     ),

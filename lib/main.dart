@@ -6,6 +6,7 @@ import 'providers/table_timer_provider.dart';
 import 'providers/volatility_provider.dart';
 import 'providers/bankroll_provider.dart';
 import 'providers/hand_history_provider.dart';
+import 'providers/privacy_provider.dart';
 import 'pages/record_list_page.dart';
 import 'pages/stats_page.dart';
 import 'pages/settings_page.dart';
@@ -43,6 +44,7 @@ class PokerTrackerApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => HandHistoryProvider()..load(),
         ),
+        ChangeNotifierProvider(create: (_) => PrivacyProvider()),
       ],
       child: MaterialApp(
         title: '积胜',
@@ -107,8 +109,38 @@ class _MainPageState extends State<MainPage> {
 
   @override
   Widget build(BuildContext context) {
+    final hidden = context.watch<PrivacyProvider>().hidden;
+    final showMaskToggle = _currentIndex <= 2;
     return Scaffold(
-      appBar: AppAppBar(title: _getAppBarTitle(), centerTitle: false),
+      appBar: AppAppBar(
+        title: _getAppBarTitle(),
+        centerTitle: false,
+        actions: !showMaskToggle
+            ? null
+            : [
+                if (hidden)
+                  const Center(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 2),
+                      child: Text(
+                        '已隐藏',
+                        style: TextStyle(fontSize: 12, color: AppColors.seed),
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: hidden ? '显示金额' : '隐藏金额',
+                  icon: Icon(
+                    hidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 21,
+                    color: hidden ? AppColors.seed : AppColors.barText,
+                  ),
+                  onPressed: () => context.read<PrivacyProvider>().toggle(),
+                ),
+              ],
+      ),
       body: _pages[_currentIndex],
       floatingActionButton: _currentIndex == 0
           ? SizedBox(

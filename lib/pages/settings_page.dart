@@ -7,7 +7,6 @@ import 'package:http/http.dart' as http;
 import '../providers/poker_provider.dart';
 import '../providers/exchange_provider.dart';
 import '../providers/bankroll_provider.dart';
-import '../utils/bankroll_calculator.dart';
 import '../utils/excel_exporter.dart';
 import '../utils/excel_importer.dart';
 import '../theme/app_colors.dart';
@@ -353,20 +352,11 @@ class _SettingsPageState extends State<SettingsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  /// 资金 BR 入口的副标题：显示当前 BR（未设置则提示）
+  /// 资金 BR 入口的副标题：不显示当前 BR（点进去才看到）
   String _brSubtitle(BuildContext context) {
     final br = context.watch<BankrollProvider>();
     if (!br.isSet) return '未设置，点击输入当前港币资金';
-    final poker = context.watch<PokerProvider>();
-    final ex = context.watch<ExchangeProvider>();
-    final snap = computeBankroll(
-      anchorValue: br.anchorValue,
-      anchorTime: br.anchorTime,
-      records: poker.records,
-      exchanges: ex.records,
-      exchangeRate: poker.exchangeRate,
-    );
-    return '当前 ${snap.current.toStringAsFixed(0)} HKD';
+    return '点击查看明细';
   }
 
   @override

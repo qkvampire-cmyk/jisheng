@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../models/poker_record.dart';
 import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
+import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/trip_picker.dart';
 import 'record_edit_page.dart';
@@ -13,6 +14,7 @@ class StatsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
+    final hidden = context.watch<PrivacyProvider>().hidden;
     final filteredRecords = provider.filteredRecords;
 
     return Column(
@@ -43,13 +45,13 @@ class StatsPage extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(
                       16, 16, 16, kBottomNavigationBarHeight + 16),
                   children: [
-                    _buildNetHeroCard(provider, filteredRecords),
+                    _buildNetHeroCard(provider, filteredRecords, hidden),
                     const SizedBox(height: 16),
                     _buildSummaryCard(provider, filteredRecords),
                     const SizedBox(height: 16),
-                    _buildExtremesCard(provider, filteredRecords, context),
+                    _buildExtremesCard(provider, filteredRecords, context, hidden),
                     const SizedBox(height: 16),
-                    _buildLocationStats(provider, filteredRecords),
+                    _buildLocationStats(provider, filteredRecords, hidden),
                     const SizedBox(height: 24),
                   ],
                 ),
@@ -193,7 +195,8 @@ class StatsPage extends StatelessWidget {
   }
 
   /// 净盈亏 Hero 卡：奶奶灰渐变，全页第一视觉焦点
-  Widget _buildNetHeroCard(PokerProvider provider, List<PokerRecord> records) {
+  Widget _buildNetHeroCard(
+      PokerProvider provider, List<PokerRecord> records, bool hidden) {
     final netHKD = provider.totalNetProfitHKD(records);
     final netCNY = provider.totalNetProfitCNY(records);
     final totalSessions = provider.totalSessions(records);
@@ -231,20 +234,24 @@ class StatsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '$sign${netHKD.abs().toStringAsFixed(0)}',
+                  hidden ? kMaskedNumber : '$sign${netHKD.abs().toStringAsFixed(0)}',
                   style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.w700,
-                    color: isWin
-                        ? AppColors.win
-                        : (isLoss ? AppColors.loss : AppColors.textSecondary),
+                    color: hidden
+                        ? AppColors.textSecondary
+                        : (isWin
+                            ? AppColors.win
+                            : (isLoss ? AppColors.loss : AppColors.textSecondary)),
                     fontFeatures: AppColors.tabular,
                     height: 1.1,
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
+                  hidden
+                      ? '$kMaskedNumber CNY'
+                      : '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -271,8 +278,8 @@ class StatsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildExtremesCard(
-      PokerProvider provider, List<PokerRecord> records, BuildContext context) {
+  Widget _buildExtremesCard(PokerProvider provider, List<PokerRecord> records,
+      BuildContext context, bool hidden) {
     final maxProfit = provider.maxProfitHKD(records);
     final maxLoss = provider.maxLossHKD(records);
 
@@ -321,11 +328,11 @@ class StatsPage extends StatelessWidget {
                               fontSize: 13, color: AppColors.textMuted)),
                       const SizedBox(height: 6),
                       Text(
-                        '+${maxProfit.toStringAsFixed(0)}',
-                        style: const TextStyle(
+                        hidden ? kMaskedNumber : '+${maxProfit.toStringAsFixed(0)}',
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.win,
+                          color: hidden ? AppColors.textSecondary : AppColors.win,
                           fontFeatures: AppColors.tabular,
                         ),
                       ),
@@ -352,11 +359,11 @@ class StatsPage extends StatelessWidget {
                               fontSize: 13, color: AppColors.textMuted)),
                       const SizedBox(height: 6),
                       Text(
-                        '-${maxLoss.toStringAsFixed(0)}',
-                        style: const TextStyle(
+                        hidden ? kMaskedNumber : '-${maxLoss.toStringAsFixed(0)}',
+                        style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.loss,
+                          color: hidden ? AppColors.textSecondary : AppColors.loss,
                           fontFeatures: AppColors.tabular,
                         ),
                       ),
@@ -372,7 +379,7 @@ class StatsPage extends StatelessWidget {
   }
 
   Widget _buildLocationStats(
-      PokerProvider provider, List<PokerRecord> records) {
+      PokerProvider provider, List<PokerRecord> records, bool hidden) {
     final locationStats = provider.profitByLocation(records);
     if (locationStats.isEmpty) return const SizedBox.shrink();
 
@@ -401,11 +408,15 @@ class StatsPage extends StatelessWidget {
                   children: [
                     Text(entry.key, style: const TextStyle(fontSize: 14)),
                     Text(
-                      '${isPositive ? '+' : ''}${entry.value.toStringAsFixed(0)} HKD',
+                      hidden
+                          ? '$kMaskedNumber HKD'
+                          : '${isPositive ? '+' : ''}${entry.value.toStringAsFixed(0)} HKD',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: isPositive ? AppColors.win : AppColors.loss,
+                        color: hidden
+                            ? AppColors.textSecondary
+                            : (isPositive ? AppColors.win : AppColors.loss),
                         fontFeatures: AppColors.tabular,
                       ),
                     ),
