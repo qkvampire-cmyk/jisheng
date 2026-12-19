@@ -755,7 +755,7 @@ class _VolatilityChartPainter extends CustomPainter {
       final line1 =
           '${date.month}/${date.day} · ${r.cumHands[idx].toStringAsFixed(0)} 手';
       final line2 = hidden
-          ? '累计 $kMaskedNumberbb · 本场 $kMaskedNumberbb'
+          ? '累计 ${kMaskedNumber}bb · 本场 ${kMaskedNumber}bb'
           : '累计 ${cum >= 0 ? '+' : ''}${cum.toStringAsFixed(0)}bb'
               ' · 本场 ${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(0)}bb';
       final tp1 = TextPainter(
