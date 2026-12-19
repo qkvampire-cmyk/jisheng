@@ -23,7 +23,15 @@ class HandSetupPage extends StatefulWidget {
   /// 挂到打卡中的场次（打卡开始时间戳）
   final int? sessionKey;
 
-  const HandSetupPage({super.key, this.recordId, this.sessionKey});
+  /// 沿用上一手设置（「记下一手」入口传入）：盲注/筹码/前注/各座位筹码
+  final HandSetup? initial;
+
+  const HandSetupPage({
+    super.key,
+    this.recordId,
+    this.sessionKey,
+    this.initial,
+  });
 
   @override
   State<HandSetupPage> createState() => _HandSetupPageState();
@@ -38,6 +46,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
   late double _strBb;
   final List<String> _heroCards = [];
   bool _starting = false;
+  bool _showSettings = false;
 
   /// 单独改过筹码的座位（空 = 全部按 _effBb）
   final Map<String, double> _stacks = {};
@@ -77,6 +86,21 @@ class _HandSetupPageState extends State<HandSetupPage> {
   void initState() {
     super.initState();
     final p = context.read<HandHistoryProvider>();
+    final init = widget.initial;
+    if (init != null) {
+      _heroSeat = kPositions.contains(init.heroSeat) ? init.heroSeat : 'BTN';
+      _effBb = init.effectiveBb > 0 ? init.effectiveBb : 100;
+      _blinds = init.blinds.isNotEmpty ? init.blinds : '50/100';
+      _anteBb = init.anteBb > 0 ? init.anteBb : 0.5;
+      _strBb = init.strBb > 0 ? init.strBb : 2;
+      _anteMode = init.anteBb > 0
+          ? 'ante'
+          : (init.strBb > 0 ? 'str' : 'none');
+      init.stacks.forEach((seat, v) {
+        if (kPositions.contains(seat) && v > 0) _stacks[seat] = v;
+      });
+      return;
+    }
     _heroSeat = kPositions.contains(p.lastSeat) ? p.lastSeat : 'BTN';
     _effBb = p.lastEffBb > 0 ? p.lastEffBb : 100;
     _blinds = p.lastBlinds.isNotEmpty ? p.lastBlinds : '50/100';
@@ -223,7 +247,10 @@ class _HandSetupPageState extends State<HandSetupPage> {
             ),
           ),
           const SizedBox(height: 8),
-          _sectionTitle('有效筹码'),
+          _buildSettingsToggle(),
+          if (_showSettings) ...[
+            const SizedBox(height: 8),
+            _sectionTitle('有效筹码'),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -327,6 +354,8 @@ class _HandSetupPageState extends State<HandSetupPage> {
                 ],
               ),
             ),
+            const SizedBox(height: 8),
+          ],
           const SizedBox(height: 8),
           Row(
             children: [
@@ -386,6 +415,60 @@ class _HandSetupPageState extends State<HandSetupPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  String get _setupSummary {
+    final parts = <String>[
+      '${fmtBb(_effBb)}BB',
+      _blinds,
+      if (_anteMode == 'ante') 'ANTE ${fmtBb(_anteBb)}',
+      if (_anteMode == 'str') 'STR ${fmtBb(_strBb)}',
+      if (_stacks.isNotEmpty) '${_stacks.length} 座单独筹码',
+    ];
+    return parts.join(' · ');
+  }
+
+  /// 盲注/筹码/前注一般一场不变：收起成一行摘要，首屏直接看到手牌键盘
+  Widget _buildSettingsToggle() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => setState(() => _showSettings = !_showSettings),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceTint,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.barLine),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.tune, size: 15, color: AppColors.textSecondary),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                _setupSummary,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              _showSettings ? '收起' : '调整',
+              style: const TextStyle(
+                  fontSize: 12, color: AppColors.textSecondary),
+            ),
+            Icon(
+              _showSettings ? Icons.expand_less : Icons.expand_more,
+              size: 18,
+              color: AppColors.textSecondary,
+            ),
+          ],
         ),
       ),
     );

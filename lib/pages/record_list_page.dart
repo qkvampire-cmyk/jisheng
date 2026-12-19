@@ -555,18 +555,18 @@ class _InsertGap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 22,
+      height: 12,
       child: Align(
         alignment: Alignment.centerRight,
         child: InkWell(
           onTap: onInsert,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           child: Container(
-            width: 46,
-            height: 22,
+            width: 24,
+            height: 12,
             alignment: Alignment.center,
             child: Icon(Icons.add,
-                size: 15, color: AppColors.textMuted.withValues(alpha: 0.7)),
+                size: 12, color: AppColors.textMuted.withValues(alpha: 0.55)),
           ),
         ),
       ),

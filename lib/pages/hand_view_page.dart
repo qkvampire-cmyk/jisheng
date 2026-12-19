@@ -12,6 +12,7 @@ import '../utils/hand_engine.dart';
 import '../widgets/app_appbar.dart';
 import '../widgets/hand_share_card.dart';
 import 'hand_recorder_page.dart';
+import 'hand_setup_page.dart';
 
 /// 牌谱卡查看页：显示分享卡（可滚动），右上角 编辑 / 分享图片
 class HandViewPage extends StatefulWidget {
@@ -99,6 +100,32 @@ class _HandViewPageState extends State<HandViewPage> {
         child: RepaintBoundary(
           key: _cardKey,
           child: HandShareCard(hand: hand, state: state),
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: SizedBox(
+            height: 44,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => HandSetupPage(
+                      recordId: hand.recordId,
+                      sessionKey:
+                          hand.recordId == null ? hand.sessionKey : null,
+                      initial: hand.setup,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('记下一手（沿用本场设置）',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            ),
+          ),
         ),
       ),
     );

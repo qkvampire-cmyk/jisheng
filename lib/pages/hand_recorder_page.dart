@@ -707,29 +707,40 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     );
   }
 
+  /// 「余下全弃牌」实际会弃掉的座位：弃到 hero 之前；hero 已弃牌则弃到只剩一人
+  List<String> _foldAllSeats(HandState state) {
+    final pending = state.pending;
+    final heroIdx = pending.indexOf(_setup.heroSeat);
+    if (heroIdx >= 0) return pending.sublist(0, heroIdx);
+    final heroAlive = state.alive.contains(_setup.heroSeat);
+    final keep = heroAlive ? pending.length : pending.length - 1;
+    if (keep <= 0) return const [];
+    return pending.sublist(0, keep);
+  }
+
   Widget _buildShortcutRow(HandState state) {
     final actor = state.actor;
     if (actor == null || actor == _setup.heroSeat) {
       return const SizedBox(height: 32);
     }
-    // 批量按钮不能替 hero 做决定
     final heroPending = state.pending.contains(_setup.heroSeat);
-    if (state.hasAggressive) {
-      if (heroPending) return const SizedBox(height: 32);
+    // 有人下注/加注，或翻前还欠盲注 → 可一键弃掉其余对手
+    // 引擎遇 hero 自动停 / 只剩一人自动停，不会替 hero 做决定
+    if (state.hasAggressive || state.toCall > 1e-9) {
+      final seats = _foldAllSeats(state);
+      if (seats.isEmpty) return const SizedBox(height: 32);
       return SizedBox(
         height: 32,
         child: TextButton.icon(
-          onPressed: () => _addEvent(HandEvent.foldAll(state.pending)),
+          onPressed: () => _addEvent(HandEvent.foldAll(seats)),
           icon: const Icon(Icons.fast_forward, size: 16),
-          label: Text('余下全弃牌（${state.pendingCount} 人）',
+          label: Text('余下全弃牌（${seats.length} 人）',
               style: const TextStyle(fontSize: 12.5)),
         ),
       );
     }
-    // 有人欠注（需要跟注）时不能全过牌
-    if (heroPending || state.toCall > 1e-9) {
-      return const SizedBox(height: 32);
-    }
+    // 无人下注才能全过牌；hero 还没行动时不能用（会替 hero 过牌）
+    if (heroPending) return const SizedBox(height: 32);
     return SizedBox(
       height: 32,
       child: TextButton.icon(
@@ -813,9 +824,6 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                 final v = await showNumberPad(
                   context,
                   title: isRaise ? '加注到 (BB)' : '下注 (BB)',
-                  initial: opts.isNotEmpty
-                      ? opts.first.value
-                      : state.currentMax + 1,
                   suffix: 'BB',
                 );
                 if (v != null && mounted) _commitTo(v, state);
@@ -927,6 +935,9 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final winAmt = state.heroNetIfWin;
     final loseAmt = state.heroNetIfLose;
     final aliveOthers = state.alive.where((s) => s != heroSeat).toList();
+    // 单挑摊牌时对手唯一 → 赢家不用选；多人摊牌才需要手动选赢家
+    final autoWinner = aliveOthers.length == 1 ? aliveOthers.first : null;
+    final needWinnerPick = state.lastStanding == null && autoWinner == null;
     final done = state.phase == 'done';
 
     return SingleChildScrollView(
@@ -975,7 +986,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             ),
           ),
           const SizedBox(height: 10),
-          if (aliveOthers.isNotEmpty) ...[
+          if (needWinnerPick) ...[
             const Text('赢家座位（我输时选）',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             const SizedBox(height: 4),
@@ -1030,7 +1041,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             ),
           if (!heroFolded) const SizedBox(height: 8),
           if (state.lastStanding == null || heroFolded) ...[
-            if (state.lastStanding == null && _winnerSel == null)
+            if (needWinnerPick && _winnerSel == null)
               const Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Text('先在上面选赢家座位，才能记录输赢',
@@ -1047,10 +1058,14 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 onPressed: (_finalizing ||
-                        (state.lastStanding == null && _winnerSel == null))
+                        (needWinnerPick && _winnerSel == null))
                     ? null
                     : () => _finalize(
-                        loseAmt, _winnerSel ?? state.defaultWinnerSeat),
+                        loseAmt,
+                        state.lastStanding ??
+                            autoWinner ??
+                            _winnerSel ??
+                            state.defaultWinnerSeat),
                 child: Text('我输了  -${fmtBb(loseAmt.abs())} BB'),
               ),
             ),
