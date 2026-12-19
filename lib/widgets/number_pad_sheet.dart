@@ -151,7 +151,7 @@ class _NumberPadSheetState extends State<_NumberPadSheet> {
                             style: OutlinedButton.styleFrom(
                               padding: EdgeInsets.zero,
                               foregroundColor: AppColors.textPrimary,
-                              side: BorderSide(color: Colors.grey.shade300),
+                              side: BorderSide(color: AppColors.barLine),
                               shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(8)),
                             ),

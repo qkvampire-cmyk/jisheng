@@ -93,17 +93,18 @@ class _Normalized {
 
 _Normalized _normalize(
     List<PokerRecord> records, double exchangeRate, double handsPerHour) {
+  final hph = handsPerHour > 0 ? handsPerHour : 25.0;
   final valid = <(PokerRecord, double, double, double)>[];
   var skipped = 0;
   for (final r in records) {
     final bbValue = bbValueOf(r.blindLevel);
-    if (bbValue == null) {
+    if (bbValue == null || bbValue <= 0 || r.duration <= 0) {
       skipped++;
       continue;
     }
     final hkd = r.getAmountIn('HKD', exchangeRate);
     final bb = hkd / bbValue;
-    final hands = r.duration * handsPerHour;
+    final hands = r.duration * hph;
     valid.add((r, bb, hands, hands / 100));
   }
   final blockCount = valid.fold<double>(0, (s, e) => s + e.$4);
@@ -114,13 +115,15 @@ _Normalized _normalize(
 /// 加权残差法估计 σ（每 100 手盈亏标准差，bb/100）
 double _estimateSigma(List<(PokerRecord, double, double, double)> valid,
     double blockCount, double mu) {
-  if (blockCount < 1) return 0;
+  if (blockCount <= 1) return 0;
   var residSum = 0.0;
   for (final e in valid) {
+    if (e.$4 <= 1e-9) continue;
     final resid = e.$2 - mu * e.$4;
     residSum += resid * resid / e.$4;
   }
-  return sqrt(residSum / (blockCount - 1));
+  final sigma = sqrt(residSum / (blockCount - 1));
+  return sigma.isFinite ? sigma : 0;
 }
 
 /// 计算波动分析。

@@ -63,6 +63,16 @@ class BankrollDetailPage extends StatelessWidget {
             style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
         ),
+        if (snap.skippedSessionCount > 0 || snap.skippedExchangeCount > 0) ...[
+          const SizedBox(height: 4),
+          Center(
+            child: Text(
+              '基准之前还有 ${snap.skippedSessionCount} 场 / ${snap.skippedExchangeCount} 笔兑换未计入（基准值本身已包含）',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
       ],
     );
@@ -161,7 +171,7 @@ class BankrollDetailPage extends StatelessWidget {
                 _signed(snap.exchangeNet),
                 color: snap.exchangeNet >= 0 ? AppColors.win : AppColors.loss),
             const SizedBox(height: 10),
-            Divider(height: 1, color: Colors.grey.shade200),
+            Divider(height: 1, color: AppColors.hairline),
             const SizedBox(height: 10),
             _row('当前 BR', snap.current.toStringAsFixed(0), bold: true),
           ],
@@ -220,7 +230,7 @@ class BankrollDetailPage extends StatelessWidget {
             else
               for (var i = 0; i < snap.entries.length; i++) ...[
                 if (i > 0)
-                  Divider(height: 18, color: Colors.grey.shade100),
+                  Divider(height: 18, color: AppColors.hairline),
                 _entryRow(snap.entries[i]),
               ],
           ],

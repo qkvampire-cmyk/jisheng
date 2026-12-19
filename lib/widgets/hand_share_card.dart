@@ -4,6 +4,7 @@ import '../models/hand_history.dart';
 import '../utils/hand_engine.dart';
 import 'playing_card.dart';
 import 'poker_table.dart';
+import '../theme/app_colors.dart';
 
 /// 牌谱分享卡（深色长图，参考扑克牌谱图版式）：
 /// 牌桌（8 座 + 手牌 + 公共牌 + 底池）→ 信息带 → 四街动作列 → 结算 → 备注
@@ -15,16 +16,24 @@ class HandShareCard extends StatelessWidget {
 
   const HandShareCard({super.key, required this.hand, required this.state});
 
-  static const Color _bg = Color(0xFF0D141A);
-  static const Color _panel = Color(0xFF17222E);
-  static const Color _panel2 = Color(0xFF22344A);
-  static const Color _gold = Color(0xFFE7C36A);
-  static const Color _win = Color(0xFF4ADE80);
-  static const Color _loss = Color(0xFFF87171);
-  static const Color _sub = Color(0xFF93A4B8);
-  static const Color _text = Color(0xFFEAF1F8);
+  static const Color _bg = AppColors.shareBg;
+  static const Color _panel = AppColors.sharePanel;
+  static const Color _panel2 = AppColors.sharePanel2;
+  static const Color _gold = AppColors.shareGold;
+  static const Color _win = AppColors.winOnDark;
+  static const Color _loss = AppColors.lossOnDark;
+  static const Color _sub = AppColors.shareSub;
+  static const Color _text = AppColors.shareText;
 
   String? get _winner => state.winnerSeat ?? state.lastStanding;
+
+  /// 某座位摊牌亮出的牌（优先 show 事件，兼容旧版 result.villainCards）
+  List<String> _shownOf(String seat) {
+    final shown = state.shownCards[seat];
+    if (shown != null && shown.isNotEmpty) return shown;
+    if (seat == _winner && seat != hand.heroSeat) return state.villainCards;
+    return const [];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,11 +103,10 @@ class HandShareCard extends StatelessWidget {
     final isHero = seat == hand.heroSeat;
     final folded = state.folded.contains(seat);
     final isWinner = seat == _winner;
-    final isVillainRevealed =
-        isWinner && !isHero && state.villainCards.isNotEmpty;
+    final shown = _shownOf(seat);
     List<String> cards = const [];
     if (isHero) cards = parseCards(hand.heroCards);
-    if (isVillainRevealed) cards = state.villainCards;
+    if (cards.isEmpty && shown.isNotEmpty) cards = shown;
 
     return Opacity(
       opacity: folded ? 0.38 : 1.0,
@@ -184,6 +192,7 @@ class HandShareCard extends StatelessWidget {
                   card: i < state.board.length ? state.board[i] : '',
                   width: 26,
                   height: 36,
+                  onDark: true,
                 ),
               ),
           ],
@@ -196,6 +205,10 @@ class HandShareCard extends StatelessWidget {
     final extra = hand.anteBb > 0
         ? ' · ANTE ${fmtBb(hand.anteBb)}BB'
         : (hand.strBb > 0 ? ' · STR ${fmtBb(hand.strBb)}BB' : '');
+    final stacks = kPositions.map(hand.setup.stackOf).toList()..sort();
+    final effText = hand.setup.hasCustomStacks
+        ? 'STACKS ${fmtBb(stacks.first)}-${fmtBb(stacks.last)}BB'
+        : 'EFF ${fmtBb(hand.effectiveBb)}BB';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
@@ -203,7 +216,7 @@ class HandShareCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        '8-MAX · BLINDS ${hand.blinds} · EFF ${fmtBb(hand.effectiveBb)}BB$extra',
+        '${hand.tableSize}-MAX · BLINDS ${hand.blinds} · $effText$extra',
         style: const TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w600,
@@ -360,16 +373,18 @@ class HandShareCard extends StatelessWidget {
 
   Widget _settlement() {
     final winner = _winner;
-    final heroNet = state.resultBb ?? 0;
+    final layers = state.potLayers;
+    final winnerPot =
+        winner == null ? 0.0 : winnablePotOf(layers, winner);
     final entries = <MapEntry<String, double>>[];
     for (final s in kPositions) {
       final c = state.contrib[s] ?? 0;
       if (c <= 0 && s != hand.heroSeat && s != winner) continue;
       double net;
       if (s == hand.heroSeat) {
-        net = heroNet;
+        net = state.resultBb ?? (s == winner ? winnerPot - c : -c);
       } else if (s == winner) {
-        net = state.pot - c;
+        net = winnerPot - c;
       } else {
         net = -c;
       }
@@ -391,6 +406,16 @@ class HandShareCard extends StatelessWidget {
             style: TextStyle(
                 fontSize: 10, fontWeight: FontWeight.w800, color: _text),
           ),
+          if (layers.length > 1) ...[
+            const SizedBox(height: 2),
+            Text(
+              [
+                for (var i = 0; i < layers.length; i++)
+                  '${i == 0 ? '主池' : '边池$i'} ${fmtBb(layers[i].amount)}',
+              ].join(' · '),
+              style: const TextStyle(fontSize: 8.5, color: _sub),
+            ),
+          ],
           const SizedBox(height: 4),
           for (final e in entries)
             Padding(
@@ -415,11 +440,11 @@ class HandShareCard extends StatelessWidget {
                     ),
                   if (e.key == winner &&
                       e.key != hand.heroSeat &&
-                      state.villainCards.isNotEmpty)
+                      _shownOf(e.key).isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: 5),
                       child: Text(
-                        state.villainCards.map(cardLabel).join(' '),
+                        _shownOf(e.key).map(cardLabel).join(' '),
                         style: const TextStyle(fontSize: 8.5, color: _gold),
                       ),
                     ),

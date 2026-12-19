@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
 import '../providers/volatility_provider.dart';
 import '../theme/app_colors.dart';
@@ -78,15 +79,16 @@ class _VolatilityPageState extends State<VolatilityPage> {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 4,
                   children: [
-                    _LegendLine('累计盈亏'),
-                    _LegendDash('EV理论线'),
-                    _LegendItem(Color(0x33DC2626), '当前回撤'),
+                    const _LegendLine('累计盈亏'),
+                    const _LegendDash('EV理论线'),
+                    _LegendItem(
+                        AppColors.loss.withValues(alpha: 0.2), '当前回撤'),
                   ],
                 ),
               ),
@@ -251,11 +253,11 @@ class _VolatilityPageState extends State<VolatilityPage> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: _muController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true, signed: true),
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
-                    hintText: '例如 30',
+                    hintText: '例如 30（亏损期可填负数）',
                   ),
                 ),
               ],
@@ -280,7 +282,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
 
         // 参数脚注
         Text(
-          _footnote(result, volProvider),
+          _footnote(result, volProvider, provider),
           style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
         ),
       ],
@@ -307,11 +309,33 @@ class _VolatilityPageState extends State<VolatilityPage> {
     return '当前回撤 -$ddHkd HKD（-$ddBb bb），出现概率仅 $pct%，已超出正常波动范围，建议检查打法或换环境。';
   }
 
-  String _footnote(VolatilityResult r, VolatilityProvider v) {
+  String _footnote(
+      VolatilityResult r, VolatilityProvider v, PokerProvider p) {
     final muSrc = r.muManual ? '手动' : '自动';
     final muTxt = r.mu.toStringAsFixed(0);
     final hands = r.totalHands.toStringAsFixed(0);
-    return '基于 ${r.sessionCount} 场 / $hands 手 · μ=$muTxt($muSrc) · σ=${r.sigma.toStringAsFixed(0)} · 手数${v.handsPerHour.toStringAsFixed(0)}手/h · 卡片HKD、图与概率bb口径 · 参数可展开上方卡片调整';
+    final rangeTxt = _rangeLabel(p.timeRange.type);
+    final skipTxt = r.skippedCount > 0 ? ' · 另有 ${r.skippedCount} 场无法计入已跳过（盲注无法解析或时长≤0）' : '';
+    return '范围：$rangeTxt · 基于 ${r.sessionCount} 场 / $hands 手$skipTxt · μ=$muTxt($muSrc) · σ=${r.sigma.toStringAsFixed(0)} · 手数${v.handsPerHour.toStringAsFixed(0)}手/h · 卡片HKD、图与概率bb口径 · 参数可展开上方卡片调整';
+  }
+
+  String _rangeLabel(TimeRangeType t) {
+    switch (t) {
+      case TimeRangeType.all:
+        return '全部';
+      case TimeRangeType.thisMonth:
+        return '本月';
+      case TimeRangeType.thisYear:
+        return '今年';
+      case TimeRangeType.last7Days:
+        return '近7天';
+      case TimeRangeType.last30Days:
+        return '近30天';
+      case TimeRangeType.custom:
+        return '自定义';
+      case TimeRangeType.trip:
+        return '按行程';
+    }
   }
 
   Future<void> _saveParams() async {
@@ -323,9 +347,9 @@ class _VolatilityPageState extends State<VolatilityPage> {
       );
       return;
     }
-    if (_manualMuMode && (mu == null || mu <= 0)) {
+    if (_manualMuMode && (mu == null || !mu.isFinite || mu < -300 || mu > 300)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入有效的赢率（bb/100）')),
+        const SnackBar(content: Text('请输入有效的赢率（bb/100，可为负）')),
       );
       return;
     }
@@ -440,7 +464,7 @@ class _LegendLine extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(width: 14, height: 2.5, color: const Color(0xFF3F3A36)),
+        Container(width: 14, height: 2.5, color: AppColors.barText),
         const SizedBox(width: 4),
         Text(text,
             style:
@@ -463,7 +487,7 @@ class _LegendDash extends StatelessWidget {
       children: [
         const Text('┄┄┄',
             style: TextStyle(
-                fontSize: 11, color: Color(0xFF6B7280), letterSpacing: -1)),
+                fontSize: 11, color: AppColors.textSecondary, letterSpacing: -1)),
         const SizedBox(width: 4),
         Text(text,
             style:
@@ -524,10 +548,10 @@ class _VolatilityChartPainter extends CustomPainter {
   final ValueListenable<Offset?> touch;
 
   // 莫兰迪调
-  static const _curve = Color(0xFF3F3A36); // 暖深灰
-  static const _evLine = Color(0xFF6B7280); // 加深，与零线明确区分
+  static const _curve = AppColors.barText; // 暖深灰
+  static const _evLine = AppColors.textSecondary; // 加深，与零线明确区分
   static const _zeroLine = Color(0xFFE0DCD6); // 浅色实线（不再是虚线）
-  static const _ddFill = Color(0x1ADC2626); // 当前回撤区间填充 10% 红
+  static const _ddFill = Color(0x1ADC2626); // 当前回撤区间填充 10% 红（AppColors.loss 10%）
   static const _sessionDot = Color(0x406B7280); // 每场结束点 25% 灰
 
   _VolatilityChartPainter(this.r, this.touch) : super(repaint: touch);

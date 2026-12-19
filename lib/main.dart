@@ -52,8 +52,15 @@ class PokerTrackerApp extends StatelessWidget {
           colorScheme: ColorScheme.fromSeed(
             seedColor: AppColors.seed,
             brightness: Brightness.light,
+          ).copyWith(
+            primary: AppColors.seed,
+            onPrimary: Colors.white,
+            primaryContainer: AppColors.seed,
+            onPrimaryContainer: Colors.white,
+            secondaryContainer: const Color(0xFFE3EBE2),
+            onSecondaryContainer: AppColors.seed,
           ),
-          scaffoldBackgroundColor: Colors.grey.shade50,
+          scaffoldBackgroundColor: AppColors.pageBg,
           appBarTheme: AppBarTheme(
             backgroundColor: AppColors.barTop,
             foregroundColor: AppColors.barText,

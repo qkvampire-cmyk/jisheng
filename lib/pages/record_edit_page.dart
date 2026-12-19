@@ -46,6 +46,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
   bool _isProfit = true;
   String _selectedBlind = '';
   bool _defaultsInitialized = false;
+  bool _saving = false;
   String _selectedTableType = '';
   final _handNotesController = TextEditingController();
 
@@ -145,15 +146,16 @@ class _RecordEditPageState extends State<RecordEditPage> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_recordTime),
     );
-    if (time == null) return;
 
+    // 取消时间选择：保留已选日期（用原时间），不丢日期
+    final t = time ?? TimeOfDay.fromDateTime(_recordTime);
     setState(() {
       _recordTime = DateTime(
         date.year,
         date.month,
         date.day,
-        time.hour,
-        time.minute,
+        t.hour,
+        t.minute,
       );
     });
   }
@@ -174,14 +176,15 @@ class _RecordEditPageState extends State<RecordEditPage> {
             child: const Text('取消'),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               final name = _locationTextController.text.trim();
               if (name.isNotEmpty) {
-                context.read<PokerProvider>().addLocation(name);
+                await context.read<PokerProvider>().addLocation(name);
+                if (!ctx.mounted) return;
                 setState(() => _selectedLocation = name);
               }
               _locationTextController.clear();
-              Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('添加'),
           ),
@@ -191,6 +194,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
   }
 
   Future<void> _saveRecord() async {
+    if (_saving) return;
     if (!_formKey.currentState!.validate()) return;
     if (_selectedLocation.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -205,6 +209,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
       return;
     }
 
+    setState(() => _saving = true);
     final amount = double.tryParse(_amountController.text) ?? 0;
     final signedAmount = _isProfit ? amount : -amount;
     final duration = double.tryParse(_durationController.text) ?? 0;
@@ -214,17 +219,15 @@ class _RecordEditPageState extends State<RecordEditPage> {
 
     final provider = context.read<PokerProvider>();
     final hhProvider = context.read<HandHistoryProvider>();
+    final existing = widget.existingRecord;
 
-    // 计算录入时的离岸人民币金额
-    final double? entryCnyAmount;
-    if (_selectedCurrency == 'CNY') {
-      entryCnyAmount = signedAmount;
-    } else {
-      entryCnyAmount = signedAmount * provider.exchangeRate;
-    }
+    // 人民币金额快照：只有 CNY 记账记录需要锁定（原始币种就是人民币）；
+    // HKD 记录的 CNY 是换算值，跟随当前汇率（避免历史口径随汇率漂移）
+    final double? entryCnyAmount =
+        _selectedCurrency == 'CNY' ? signedAmount : null;
 
     final record = PokerRecord(
-      id: widget.existingRecord?.id,
+      id: existing?.id,
       recordTime: _recordTime,
       duration: duration,
       location: _selectedLocation,
@@ -240,27 +243,33 @@ class _RecordEditPageState extends State<RecordEditPage> {
           ? null
           : _handNotesController.text.trim(),
       // 编辑时必须保留原行程归属：漏传会让 trip_id 被写成 null，记录被踢出行程
-      tripId: widget.existingRecord?.tripId,
+      tripId: existing?.tripId,
     );
 
     try {
-      if (widget.existingRecord == null) {
+      if (existing == null) {
         final newId = await provider.addRecord(record);
-        if (widget.sessionKey != null) {
-          await hhProvider.linkSession(widget.sessionKey!, newId);
-        }
-        // 记住本次选的地点，下次新增默认用这个
-        await provider.setLastLocation(record.location);
-        // 记住本次选的桌型
-        if (_selectedTableType.isNotEmpty) {
-          await provider.setLastTableType(_selectedTableType);
-        }
+        // 以下副作用失败不回滚已保存的记录（避免「提示失败但其实已入库」）
+        try {
+          if (widget.sessionKey != null) {
+            await hhProvider.linkSession(widget.sessionKey!, newId);
+            await provider.loadRecords();
+          }
+        } catch (_) {}
+        try {
+          // 记住本次选的地点，下次新增默认用这个
+          await provider.setLastLocation(record.location);
+          if (_selectedTableType.isNotEmpty) {
+            await provider.setLastTableType(_selectedTableType);
+          }
+        } catch (_) {}
       } else {
         await provider.updateRecord(record);
       }
     } catch (e) {
       // 保存失败必须让用户看到，不能静默失败
       if (mounted) {
+        setState(() => _saving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('保存失败：$e')),
         );
@@ -274,7 +283,15 @@ class _RecordEditPageState extends State<RecordEditPage> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
-    final locations = provider.locations;
+    final locations = [...provider.locations];
+    if (_selectedLocation.isNotEmpty &&
+        !locations.contains(_selectedLocation)) {
+      locations.add(_selectedLocation);
+    }
+    final blindItems = [...PokerProvider.presetBlinds];
+    if (_selectedBlind.isNotEmpty && !blindItems.contains(_selectedBlind)) {
+      blindItems.add(_selectedBlind);
+    }
 
     return Scaffold(
       appBar: AppAppBar(
@@ -325,7 +342,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
               ),
               validator: (v) {
                 if (v == null || v.isEmpty) return '请输入时长';
-                if (double.tryParse(v) == null) return '请输入有效数字';
+                final d = double.tryParse(v);
+                if (d == null || !d.isFinite) return '请输入有效数字';
+                if (d <= 0) return '时长必须大于 0';
+                if (d > 24) return '时长不能超过 24 小时';
                 return null;
               },
             ),
@@ -338,6 +358,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     value: _selectedLocation.isEmpty ? null : _selectedLocation,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       border: OutlineInputBorder(),
                       contentPadding:
@@ -415,9 +436,12 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 ),
                 suffixText: _selectedCurrency == 'HKD' ? 'HKD' : 'CNY',
               ),
+              onChanged: (_) => setState(() {}),
               validator: (v) {
                 if (v == null || v.isEmpty) return '请输入金额';
-                if (double.tryParse(v) == null) return '请输入有效数字';
+                final a = double.tryParse(v.trim());
+                if (a == null || !a.isFinite) return '请输入有效数字';
+                if (a <= 0) return '金额必须大于 0（输赢用上面的按钮切换）';
                 return null;
               },
             ),
@@ -429,13 +453,15 @@ class _RecordEditPageState extends State<RecordEditPage> {
             // 盲注级别
             _buildSectionTitle('盲注级别（必填）'),
             DropdownButtonFormField<String>(
-              value: _selectedBlind,
+              value:
+                  blindItems.contains(_selectedBlind) ? _selectedBlind : null,
+              isExpanded: true,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
                 contentPadding:
                     EdgeInsets.symmetric(horizontal: 12, vertical: 14),
               ),
-              items: PokerProvider.presetBlinds.map((b) {
+              items: blindItems.map((b) {
                 return DropdownMenuItem(value: b, child: Text(b));
               }).toList(),
               onChanged: (v) {
@@ -457,14 +483,14 @@ class _RecordEditPageState extends State<RecordEditPage> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
+                  borderSide: const BorderSide(color: AppColors.hairline),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
+                  borderSide: const BorderSide(color: AppColors.hairline),
                 ),
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (v) => setState(() => _selectedBlind = v.trim()),
             ),
             const SizedBox(height: 16),
 
@@ -485,19 +511,20 @@ class _RecordEditPageState extends State<RecordEditPage> {
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: Colors.grey.shade300),
+                side: const BorderSide(color: AppColors.barLine),
               ),
               clipBehavior: Clip.antiAlias,
               child: ExpansionTile(
                 tilePadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                title: Text(
+                title: const Text(
                   '牌局详情（选填）',
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                  style: TextStyle(
+                      fontSize: 14, color: AppColors.textSecondary),
                 ),
-                leading: Icon(Icons.sports_esports_outlined,
-                    size: 20, color: Colors.grey.shade500),
+                leading: const Icon(Icons.sports_esports_outlined,
+                    size: 20, color: AppColors.textMuted),
                 children: [
                   // 桌型
                   _buildSectionTitle('桌型'),
@@ -524,10 +551,12 @@ class _RecordEditPageState extends State<RecordEditPage> {
                     maxLines: 4,
                     decoration: InputDecoration(
                       hintText: '记录本局关键手牌、操作思路...',
+                      helperText: '本场记了手牌牌谱时，这里会自动生成文字牌谱（每次牌谱变动会重写）',
+                      helperMaxLines: 2,
                       border: const OutlineInputBorder(),
                       contentPadding: const EdgeInsets.all(12),
                       hintStyle:
-                          TextStyle(fontSize: 13, color: Colors.grey.shade400),
+                          TextStyle(fontSize: 13, color: AppColors.placeholder),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -541,13 +570,15 @@ class _RecordEditPageState extends State<RecordEditPage> {
             SizedBox(
               height: 48,
               child: ElevatedButton(
-                onPressed: _saveRecord,
+                onPressed: _saving ? null : _saveRecord,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Theme.of(context).primaryColor,
+                  backgroundColor: AppColors.seed,
                   foregroundColor: Colors.white,
                 ),
                 child: Text(
-                  widget.existingRecord == null ? '保存记录' : '更新记录',
+                  _saving
+                      ? '保存中…'
+                      : (widget.existingRecord == null ? '保存记录' : '更新记录'),
                   style: const TextStyle(fontSize: 16),
                 ),
               ),
@@ -560,11 +591,18 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 height: 48,
                 child: OutlinedButton(
                   onPressed: () async {
+                    final rec = widget.existingRecord!;
+                    final linkedHands = context
+                        .read<HandHistoryProvider>()
+                        .forRecord(rec.id!)
+                        .length;
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
                         title: const Text('确认删除'),
-                        content: const Text('删除后无法恢复，确定要删除这条记录吗？'),
+                        content: Text(linkedHands > 0
+                            ? '删除后无法恢复，确定要删除这条记录吗？\n该场的 $linkedHands 手牌谱会保留，转入「全部牌谱」。'
+                            : '删除后无法恢复，确定要删除这条记录吗？'),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
@@ -573,22 +611,20 @@ class _RecordEditPageState extends State<RecordEditPage> {
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, true),
                             child: const Text('删除',
-                                style: TextStyle(color: Colors.red)),
+                                style: TextStyle(color: AppColors.loss)),
                           ),
                         ],
                       ),
                     );
-                    if (confirm == true && widget.existingRecord?.id != null) {
+                    if (confirm == true && rec.id != null) {
                       if (!mounted) return;
-                      await context
-                          .read<PokerProvider>()
-                          .deleteRecord(widget.existingRecord!.id!);
+                      await context.read<PokerProvider>().deleteRecord(rec.id!);
                       if (mounted) Navigator.pop(context);
                     }
                   },
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    side: const BorderSide(color: Colors.red),
+                    foregroundColor: AppColors.loss,
+                    side: const BorderSide(color: AppColors.loss),
                   ),
                   child: const Text('删除记录'),
                 ),
@@ -612,7 +648,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: Colors.grey.shade300),
+        side: const BorderSide(color: AppColors.barLine),
       ),
       child: ListTile(
         dense: true,
@@ -643,9 +679,9 @@ class _RecordEditPageState extends State<RecordEditPage> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
           color: AppColors.textSecondary,
         ),
       ),
@@ -666,7 +702,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.surfaceTint,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(

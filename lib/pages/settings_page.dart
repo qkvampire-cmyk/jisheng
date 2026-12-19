@@ -43,9 +43,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _saveRate() async {
     final rate = double.tryParse(_rateController.text);
-    if (rate == null || rate <= 0) {
+    if (rate == null || rate < 0.3 || rate > 2.0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入有效的汇率')),
+        const SnackBar(content: Text('汇率应在 0.3 ~ 2.0 之间（1 HKD 兑多少 CNY）')),
       );
       return;
     }
@@ -61,27 +61,37 @@ class _SettingsPageState extends State<SettingsPage> {
     if (_isRefreshing) return;
     setState(() => _isRefreshing = true);
 
-    // 链式 fallback：前一个返回 null 就试下一个
-    String? rateStr = await _fetchRate(
-      'https://api.vatcomply.com/rates?base=HKD',
-      (data) => (data['rates']['CNY'] as num).toString(),
-    );
-    rateStr ??= await _fetchRate(
-      'https://open.er-api.com/v6/latest/HKD',
-      (data) => (data['rates']['CNY'] as num).toString(),
-    );
-    rateStr ??= await _fetchRate(
-      'https://api.exchangerate-api.com/v4/latest/HKD',
-      (data) => (data['rates']['CNY'] as num).toString(),
-    );
-    rateStr ??= await _fetchRate(
-      'https://latest.currency-api.pages.dev/v1/currencies/hkd.json',
-      (data) => (data['hkd']['cny'] as num).toString(),
-    );
+    // 四个源并行请求，取第一个成功的（断网时最多等一个超时，不再串行 40s）
+    final futures = <Future<String?>>[
+      _fetchRate(
+        'https://api.vatcomply.com/rates?base=HKD',
+        (data) => (data['rates']['CNY'] as num).toString(),
+      ),
+      _fetchRate(
+        'https://open.er-api.com/v6/latest/HKD',
+        (data) => (data['rates']['CNY'] as num).toString(),
+      ),
+      _fetchRate(
+        'https://api.exchangerate-api.com/v4/latest/HKD',
+        (data) => (data['rates']['CNY'] as num).toString(),
+      ),
+      _fetchRate(
+        'https://latest.currency-api.pages.dev/v1/currencies/hkd.json',
+        (data) => (data['hkd']['cny'] as num).toString(),
+      ),
+    ];
+    String? rateStr;
+    for (final f in futures) {
+      final r = await f.timeout(const Duration(seconds: 8), onTimeout: () => null);
+      if (r != null) {
+        rateStr = r;
+        break;
+      }
+    }
 
     if (rateStr != null) {
       final rate = double.parse(rateStr);
-      if (rate > 0) {
+      if (rate >= 0.3 && rate <= 2.0) {
         final displayRate = double.parse(rate.toStringAsFixed(4));
         _rateController.text = displayRate.toStringAsFixed(4);
         // 自动获取 → 自动保存到本地，无需手动点保存
@@ -243,22 +253,22 @@ class _SettingsPageState extends State<SettingsPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _resultLine(Icons.check_circle, Colors.green, '成功',
+            _resultLine(Icons.check_circle, AppColors.win, '成功',
                 '${result.newRecords.length} 条'),
             if (result.duplicateCount > 0)
-              _resultLine(Icons.skip_next, Colors.orange, '跳过重复',
+              _resultLine(Icons.skip_next, AppColors.warn, '跳过重复',
                   '${result.duplicateCount} 条'),
             if (result.newExchangeRecords.isNotEmpty)
-              _resultLine(Icons.check_circle, Colors.green, '兑换记录',
+              _resultLine(Icons.check_circle, AppColors.win, '兑换记录',
                   '${result.newExchangeRecords.length} 条'),
             if (result.exchangeDuplicateCount > 0)
-              _resultLine(Icons.skip_next, Colors.orange, '兑换记录跳过重复',
+              _resultLine(Icons.skip_next, AppColors.warn, '兑换记录跳过重复',
                   '${result.exchangeDuplicateCount} 条'),
             if (result.bankrollAnchorValue != null)
-              _resultLine(Icons.check_circle, Colors.green, '资金 BR 基准',
+              _resultLine(Icons.check_circle, AppColors.win, '资金 BR 基准',
                   '${result.bankrollAnchorValue!.toStringAsFixed(0)} HKD'),
             if (result.failedCount > 0)
-              _resultLine(Icons.error_outline, Colors.red, '解析失败',
+              _resultLine(Icons.error_outline, AppColors.loss, '解析失败',
                   '${result.failedCount} 条'),
             // 兑换表处理情况（诊断依据：找不到表 / 未识别表头 / 识别列 / 成功条数）
             if (result.exchangeInfo != null) ...[
@@ -277,7 +287,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Container(
                 constraints: const BoxConstraints(maxHeight: 150),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
+                  color: AppColors.surfaceTint,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: ListView(
@@ -427,7 +437,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '修改汇率仅变更人民币换算展示结果，港币原始账目数据保持不变，所有历史账目会自动重新换算展示。',
+                  '修改汇率会重新换算港币账目的人民币展示结果；港币原始账目不变，人民币记账记录保持原金额。',
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ],

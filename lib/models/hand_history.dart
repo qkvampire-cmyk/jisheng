@@ -19,6 +19,9 @@ class HandHistory {
   final String heroSeat;
   final double effectiveBb;
 
+  /// 每个座位的起步筹码（BB）；空 = 全部按 effectiveBb
+  final Map<String, double> stacks;
+
   /// 我的手牌，如 'AsKd'
   final String heroCards;
 
@@ -49,6 +52,7 @@ class HandHistory {
     this.strBb = 0,
     required this.heroSeat,
     required this.effectiveBb,
+    this.stacks = const {},
     required this.heroCards,
     this.events = const [],
     this.resultBb = 0,
@@ -66,6 +70,7 @@ class HandHistory {
         strBb: strBb,
         heroSeat: heroSeat,
         effectiveBb: effectiveBb,
+        stacks: stacks,
         heroCards: heroCards,
         tableSize: tableSize,
       );
@@ -96,6 +101,7 @@ class HandHistory {
       'str_bb': strBb,
       'hero_seat': heroSeat,
       'effective_bb': effectiveBb,
+      'stacks_json': stacks.isEmpty ? null : jsonEncode(stacks),
       'hero_cards': heroCards,
       'events_json': jsonEncode(events.map((e) => e.toJson()).toList()),
       'result_bb': resultBb,
@@ -133,6 +139,21 @@ class HandHistory {
 
     final vc = map['villain_cards'] as String?;
     final note = map['note'] as String?;
+    final stacks = <String, double>{};
+    final rawStacks = map['stacks_json'];
+    if (rawStacks is String && rawStacks.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawStacks);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            final d = v is num ? v.toDouble() : double.tryParse('$v');
+            if (d != null) stacks['$k'] = d;
+          });
+        }
+      } catch (_) {
+        // 旧数据/坏数据：按默认有效筹码处理
+      }
+    }
 
     return HandHistory(
       id: map['id'] as int?,
@@ -146,6 +167,7 @@ class HandHistory {
       strBb: numOf(map['str_bb']),
       heroSeat: (map['hero_seat'] as String?) ?? 'BTN',
       effectiveBb: numOf(map['effective_bb'], 100),
+      stacks: stacks,
       heroCards: (map['hero_cards'] as String?) ?? '',
       events: events,
       resultBb: numOf(map['result_bb']),
@@ -169,6 +191,7 @@ class HandHistory {
     double? strBb,
     String? heroSeat,
     double? effectiveBb,
+    Map<String, double>? stacks,
     String? heroCards,
     List<HandEvent>? events,
     double? resultBb,
@@ -190,6 +213,7 @@ class HandHistory {
       strBb: strBb ?? this.strBb,
       heroSeat: heroSeat ?? this.heroSeat,
       effectiveBb: effectiveBb ?? this.effectiveBb,
+      stacks: stacks ?? this.stacks,
       heroCards: heroCards ?? this.heroCards,
       events: events ?? this.events,
       resultBb: resultBb ?? this.resultBb,

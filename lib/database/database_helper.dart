@@ -21,7 +21,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 7,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -41,6 +41,7 @@ class DatabaseHelper {
       str_bb REAL NOT NULL DEFAULT 0,
       hero_seat TEXT NOT NULL DEFAULT 'BTN',
       effective_bb REAL NOT NULL DEFAULT 100,
+      stacks_json TEXT,
       hero_cards TEXT NOT NULL DEFAULT '',
       events_json TEXT NOT NULL DEFAULT '[]',
       result_bb REAL NOT NULL DEFAULT 0,
@@ -75,6 +76,28 @@ class DatabaseHelper {
       'fee_hkd': 'REAL DEFAULT 0',
       'remark': 'TEXT',
       'direction': "TEXT NOT NULL DEFAULT 'hkd2cny'",
+    });
+    // 牌谱表同样纳入补列自愈（v7 起加 stacks_json）
+    await _ensureColumns(db, 'hand_histories', const <String, String>{
+      'record_id': 'INTEGER',
+      'session_key': 'INTEGER',
+      'played_at': 'INTEGER NOT NULL DEFAULT 0',
+      'table_size': 'INTEGER NOT NULL DEFAULT 8',
+      'blinds': "TEXT NOT NULL DEFAULT '50/100'",
+      'ante_bb': 'REAL NOT NULL DEFAULT 0',
+      'str_bb': 'REAL NOT NULL DEFAULT 0',
+      'hero_seat': "TEXT NOT NULL DEFAULT 'BTN'",
+      'effective_bb': 'REAL NOT NULL DEFAULT 100',
+      'stacks_json': 'TEXT',
+      'hero_cards': "TEXT NOT NULL DEFAULT ''",
+      'events_json': "TEXT NOT NULL DEFAULT '[]'",
+      'result_bb': 'REAL NOT NULL DEFAULT 0',
+      'winner_seat': 'TEXT',
+      'villain_cards': 'TEXT',
+      'note': 'TEXT',
+      'is_draft': 'INTEGER NOT NULL DEFAULT 1',
+      'created_at': 'INTEGER',
+      'updated_at': 'INTEGER',
     });
   }
 
@@ -168,6 +191,13 @@ class DatabaseHelper {
 
   Future<int> deleteRecord(int id) async {
     final db = await database;
+    // 删场次时把手牌牌谱的归属解除（保留牌谱，转入「全部牌谱」）
+    await db.update(
+      'hand_histories',
+      {'record_id': null},
+      where: 'record_id = ?',
+      whereArgs: [id],
+    );
     return await db.delete(
       'poker_records',
       where: 'id = ?',
@@ -179,9 +209,21 @@ class DatabaseHelper {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query(
       'poker_records',
-      orderBy: 'record_time DESC',
+      orderBy: 'record_time DESC, id DESC',
     );
     return maps.map((map) => PokerRecord.fromMap(map)).toList();
+  }
+
+  Future<PokerRecord?> getRecordById(int id) async {
+    final db = await database;
+    final maps = await db.query(
+      'poker_records',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (maps.isEmpty) return null;
+    return PokerRecord.fromMap(maps.first);
   }
 
   /// 按月份筛选记录
@@ -251,6 +293,12 @@ class DatabaseHelper {
     }
     if (oldVersion < 6) {
       await db.execute(_handHistoriesSql);
+    }
+    if (oldVersion < 7) {
+      // 每座位筹码（v7）
+      await _ensureColumns(db, 'hand_histories', const <String, String>{
+        'stacks_json': 'TEXT',
+      });
     }
   }
 

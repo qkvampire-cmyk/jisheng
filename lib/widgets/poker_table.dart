@@ -12,6 +12,9 @@ class PokerTable extends StatelessWidget {
   final Widget Function(BuildContext context, String seat) seatBuilder;
   final Widget center;
   final void Function(String seat)? onTapSeat;
+
+  /// 长按座位（手牌准备页用来单独设某座位筹码）
+  final void Function(String seat)? onLongPressSeat;
   final bool showDealerButton;
 
   const PokerTable({
@@ -22,6 +25,7 @@ class PokerTable extends StatelessWidget {
     required this.seatBuilder,
     required this.center,
     this.onTapSeat,
+    this.onLongPressSeat,
     this.showDealerButton = true,
   });
 
@@ -61,6 +65,9 @@ class PokerTable extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: onTapSeat == null ? null : () => onTapSeat!(seat),
+                onLongPress: onLongPressSeat == null
+                    ? null
+                    : () => onLongPressSeat!(seat),
                 child: seatBuilder(context, seat),
               ),
             ));

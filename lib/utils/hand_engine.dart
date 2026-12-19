@@ -208,6 +208,9 @@ class HandSetup {
   final String heroSeat;
   final double effectiveBb;
 
+  /// 每个座位的起步筹码（BB）。空 = 全部按 effectiveBb（默认一致）
+  final Map<String, double> stacks;
+
   /// 我的手牌，如 'AsKd'
   final String heroCards;
 
@@ -219,9 +222,17 @@ class HandSetup {
     this.strBb = 0,
     this.heroSeat = 'BTN',
     this.effectiveBb = 100,
+    this.stacks = const {},
     this.heroCards = '',
     this.tableSize = 8,
   });
+
+  /// 某座位本手牌起始筹码（BB）
+  double stackOf(String seat) => stacks[seat] ?? effectiveBb;
+
+  /// 是否有座位单独设了筹码
+  bool get hasCustomStacks =>
+      kPositions.any((s) => (stackOf(s) - effectiveBb).abs() > 1e-9);
 
   /// 1BB 折合港币（取盲注文本的大盲值）
   double get bbHkd {
@@ -270,6 +281,11 @@ class HandEvent {
 
   factory HandEvent.board(List<String> cards) {
     return HandEvent(kind: 'board', cards: cards);
+  }
+
+  /// 亮牌：某座位摊牌时秀出的两张牌
+  factory HandEvent.show(String seat, List<String> cards) {
+    return HandEvent(kind: 'show', seat: seat, cards: cards);
   }
 
   factory HandEvent.result({
@@ -339,6 +355,79 @@ class HandActionRow {
   });
 }
 
+/// 底池分层（主池 / 边池）
+class PotLayer {
+  /// 该层底池总额（BB）
+  final double amount;
+
+  /// 有资格争夺该层的座位（未弃牌且投入达到该层封顶）
+  final List<String> eligible;
+
+  /// 该层封顶（BB）
+  final double cap;
+
+  const PotLayer({
+    required this.amount,
+    required this.eligible,
+    required this.cap,
+  });
+}
+
+bool _sameSeats(List<String> a, List<String> b) {
+  if (a.length != b.length) return false;
+  for (final s in a) {
+    if (!b.contains(s)) return false;
+  }
+  return true;
+}
+
+/// 按各座位投入分层计算主池 / 边池。
+/// 例：A 投 20（全下）、B/C 各投 100 → 主池 60（A/B/C 可争）+ 边池 160（B/C 可争）。
+/// 注意：没全下的玩家虽然投得少，仍可继续跟注，因此对更高层也有资格；
+/// 只有「已弃牌」或「已全下且投入不足该层封顶」的座位被排除在资格之外。
+List<PotLayer> computePotLayers(
+    Map<String, double> contrib, Set<String> folded, Set<String> allIn) {
+  final levels = contrib.values
+      .where((v) => v > 1e-9)
+      .map((v) => double.parse(v.toStringAsFixed(4)))
+      .toSet()
+      .toList()
+    ..sort();
+  final layers = <PotLayer>[];
+  var prev = 0.0;
+  for (final lv in levels) {
+    final n = contrib.values.where((v) => v >= lv - 1e-9).length;
+    final amount = (lv - prev) * n;
+    if (amount > 1e-9) {
+      final eligible = contrib.keys
+          .where((s) =>
+              !folded.contains(s) &&
+              (contrib[s]! >= lv - 1e-9 || !allIn.contains(s)))
+          .toList();
+      if (layers.isNotEmpty && _sameSeats(layers.last.eligible, eligible)) {
+        layers[layers.length - 1] = PotLayer(
+          amount: layers.last.amount + amount,
+          eligible: eligible,
+          cap: lv,
+        );
+      } else {
+        layers.add(PotLayer(amount: amount, eligible: eligible, cap: lv));
+      }
+    }
+    prev = lv;
+  }
+  return layers;
+}
+
+/// 某座位若能收下全部可争的池，能赢到的底池总额（BB）
+double winnablePotOf(List<PotLayer> layers, String seat) {
+  var sum = 0.0;
+  for (final l in layers) {
+    if (l.eligible.contains(seat)) sum += l.amount;
+  }
+  return sum;
+}
+
 // ========== 状态 ==========
 
 class HandState {
@@ -361,6 +450,12 @@ class HandState {
   final double? resultBb;
   final String? winnerSeat;
   final List<String> villainCards;
+
+  /// 各座位摊牌亮出的牌（seat → 2 张牌）
+  final Map<String, List<String>> shownCards;
+
+  /// 底池分层（主池 / 边池），按投入封顶分层
+  final List<PotLayer> potLayers;
   final String? lastStanding;
   final String? defaultWinnerSeat;
   final double heroNetIfWin;
@@ -388,6 +483,8 @@ class HandState {
     this.resultBb,
     this.winnerSeat,
     required this.villainCards,
+    this.shownCards = const {},
+    this.potLayers = const [],
     required this.lastStanding,
     required this.defaultWinnerSeat,
     required this.heroNetIfWin,
@@ -446,6 +543,7 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
   double? resultBb;
   String? winnerSeat;
   var villainCards = <String>[];
+  final shownCards = <String, List<String>>{};
   String? lastAggressor;
 
   // 前注（所有人，死钱）
@@ -519,11 +617,18 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
         record(eventIndex, seat, 'check', 0);
         break;
       case 'call':
-        contrib[seat] = contrib[seat]! + amount;
-        streetContrib[seat] = streetContrib[seat]! + amount;
-        pot += amount;
+        var amt = amount;
+        final cap = setup.stackOf(seat) - contrib[seat]!;
+        if (amt > cap + 1e-9) {
+          // 筹码不够跟注 → 只能全下（短全下）
+          amt = cap < 0 ? 0.0 : cap;
+          allIn.add(seat);
+        }
+        contrib[seat] = contrib[seat]! + amt;
+        streetContrib[seat] = streetContrib[seat]! + amt;
+        pot += amt;
         acted.add(seat);
-        record(eventIndex, seat, 'call', amount);
+        record(eventIndex, seat, 'call', amt);
         break;
       case 'bet':
         contrib[seat] = contrib[seat]! + amount;
@@ -546,9 +651,12 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
         record(eventIndex, seat, 'raise', streetContrib[seat]!);
         break;
       case 'allin':
-        contrib[seat] = contrib[seat]! + amount;
-        streetContrib[seat] = streetContrib[seat]! + amount;
-        pot += amount;
+        var amt = amount;
+        final cap = setup.stackOf(seat) - contrib[seat]!;
+        if (amt > cap + 1e-9) amt = cap < 0 ? 0.0 : cap;
+        contrib[seat] = contrib[seat]! + amt;
+        streetContrib[seat] = streetContrib[seat]! + amt;
+        pot += amt;
         allIn.add(seat);
         if (streetContrib[seat]! > currentMax + 1e-9) {
           currentMax = streetContrib[seat]!;
@@ -584,6 +692,13 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
       villainCards = [...?e.villainCards];
       continue;
     }
+    if (e.kind == 'show') {
+      final s = e.seat;
+      if (s != null && e.cards.isNotEmpty) {
+        shownCards[s] = [...e.cards];
+      }
+      continue;
+    }
     if (e.kind == 'action') {
       applyAction(ei, e.seat ?? '', e.action ?? '', e.amount ?? 0);
       continue;
@@ -596,6 +711,8 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
         final aliveBefore =
             kPositions.where((s) => !folded.contains(s)).length;
         if (aliveBefore <= 1) break;
+        // 不替 hero 做决定：轮到 hero 就停
+        if (pending.first == setup.heroSeat) break;
         applyAction(ei, pending.first, 'fold', 0);
         final aliveAfter = kPositions.where((s) => !folded.contains(s)).length;
         if (aliveAfter <= 1) break;
@@ -607,7 +724,11 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
       while (guard++ < 12) {
         final pending = computePending();
         if (pending.isEmpty) break;
-        applyAction(ei, pending.first, 'check', 0);
+        final s = pending.first;
+        // 有人还欠注（需要跟注）→ 不能用「全过牌」批量跳过
+        final need = currentMax - (streetContrib[s] ?? 0);
+        if (need > 1e-9) break;
+        applyAction(ei, s, 'check', 0);
       }
       continue;
     }
@@ -645,6 +766,9 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
           .clamp(0.0, 99999.0)
           .toDouble();
 
+  final layers = computePotLayers(contrib, folded, allIn);
+  final heroWinnable = winnablePotOf(layers, setup.heroSeat);
+
   return HandState(
     setup: setup,
     street: street,
@@ -665,9 +789,11 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
     resultBb: resultBb,
     winnerSeat: winnerSeat,
     villainCards: villainCards,
+    shownCards: shownCards,
+    potLayers: layers,
     lastStanding: winnerByFold,
     defaultWinnerSeat: defaultWinner,
-    heroNetIfWin: pot - heroContrib,
+    heroNetIfWin: heroWinnable - heroContrib,
     heroNetIfLose: -heroContrib,
     alive: alive,
     streetStartPots: streetStartPots,

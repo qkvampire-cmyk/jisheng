@@ -10,6 +10,7 @@ import '../providers/table_timer_provider.dart';
 import '../theme/app_colors.dart';
 import 'record_edit_page.dart';
 import 'hand_list_page.dart';
+import '../widgets/trip_picker.dart';
 
 class RecordListPage extends StatefulWidget {
   const RecordListPage({super.key});
@@ -146,63 +147,7 @@ class _RecordListPageState extends State<RecordListPage> {
     final provider = context.read<PokerProvider>();
     final segs = provider.allSegments;
     if (segs.isEmpty) return;
-    final selected = <int>{...?current};
-
-    final result = await showDialog<List<int>>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) {
-          return AlertDialog(
-            title: const Text('选择行程'),
-            contentPadding: const EdgeInsets.symmetric(vertical: 8),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final seg in segs)
-                    CheckboxListTile(
-                      dense: true,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16),
-                      title: Text(
-                        seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w500),
-                      ),
-                      subtitle: Text(
-                        '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)} · ${seg.days}天 · ${seg.netHKD >= 0 ? '+' : ''}${seg.netHKD.abs().toStringAsFixed(0)} HKD',
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.textMuted),
-                      ),
-                      value: selected.contains(seg.tripId ?? -1),
-                      onChanged: (v) => setState(() {
-                        if (v == true) {
-                          selected.add(seg.tripId ?? -1);
-                        } else {
-                          selected.remove(seg.tripId ?? -1);
-                        }
-                      }),
-                    ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: selected.isEmpty
-                    ? null
-                    : () => Navigator.pop(ctx, selected.toList()),
-                child: const Text('确定'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    final result = await showTripPickerDialog(context, segs, current);
     if (result != null && context.mounted) {
       await provider.setTimeRange(
         TimeRangeSelection(type: TimeRangeType.trip, tripIds: result),
@@ -243,62 +188,66 @@ class _RecordListPageState extends State<RecordListPage> {
           const Text('时间范围：', style: TextStyle(fontSize: 13)),
           const SizedBox(width: 6),
           Expanded(
-            child: DropdownButtonFormField<String>(
-              value: range.type.name,
-              isDense: true,
-              decoration: const InputDecoration(
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                border: OutlineInputBorder(),
-                isDense: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.barLine),
+                borderRadius: BorderRadius.circular(6),
+                color: Colors.white,
               ),
-              items: const [
-                DropdownMenuItem(value: 'all', child: Text('全部数据')),
-                DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
-                DropdownMenuItem(value: 'thisYear', child: Text('今年')),
-                DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
-                DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
-                DropdownMenuItem(value: 'custom', child: Text('自定义')),
-                DropdownMenuItem(value: 'trip', child: Text('按行程')),
-              ],
-              onChanged: (v) async {
-                if (v == 'custom') {
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                    initialDateRange: (range.type == TimeRangeType.custom &&
-                            range.customStart != null &&
-                            range.customEnd != null)
-                        ? DateTimeRange(
-                            start: range.customStart!, end: range.customEnd!)
-                        : null,
-                  );
-                  if (picked != null && context.mounted) {
+              child: DropdownButton<String>(
+                value: range.type.name,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 'all', child: Text('全部数据')),
+                  DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
+                  DropdownMenuItem(value: 'thisYear', child: Text('今年')),
+                  DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
+                  DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
+                  DropdownMenuItem(value: 'custom', child: Text('自定义')),
+                  DropdownMenuItem(value: 'trip', child: Text('按行程')),
+                ],
+                onChanged: (v) async {
+                  if (v == 'custom') {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now().add(const Duration(days: 1)),
+                      initialDateRange: (range.type == TimeRangeType.custom &&
+                              range.customStart != null &&
+                              range.customEnd != null)
+                          ? DateTimeRange(
+                              start: range.customStart!, end: range.customEnd!)
+                          : null,
+                    );
+                    if (picked != null && context.mounted) {
+                      context.read<PokerProvider>().setTimeRange(
+                            TimeRangeSelection(
+                              type: TimeRangeType.custom,
+                              customStart: picked.start,
+                              customEnd: picked.end,
+                            ),
+                          );
+                    }
+                    return;
+                  }
+                  if (v == 'trip') {
+                    if (context.mounted) {
+                      await _pickTrips(context, range.tripIds);
+                    }
+                    return;
+                  }
+                  if (context.mounted && v != null) {
+                    final type =
+                        TimeRangeType.values.firstWhere((t) => t.name == v);
                     context.read<PokerProvider>().setTimeRange(
-                          TimeRangeSelection(
-                            type: TimeRangeType.custom,
-                            customStart: picked.start,
-                            customEnd: picked.end,
-                          ),
+                          TimeRangeSelection(type: type),
                         );
                   }
-                  return;
-                }
-                if (v == 'trip') {
-                  if (context.mounted) {
-                    await _pickTrips(context, range.tripIds);
-                  }
-                  return;
-                }
-                if (context.mounted) {
-                  final type =
-                      TimeRangeType.values.firstWhere((t) => t.name == v!);
-                  context.read<PokerProvider>().setTimeRange(
-                        TimeRangeSelection(type: type),
-                      );
-                }
-              },
+                },
+              ),
             ),
           ),
         ],
@@ -334,36 +283,52 @@ class _RecordListPageState extends State<RecordListPage> {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.surfaceTint,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        border: Border(top: BorderSide(color: AppColors.hairline)),
       ),
       child: Row(
         children: [
-          Text('本区间 $sessions 场',
-              style:
-                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('本区间 $sessions 场',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w500)),
+            ),
+          ),
           const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${netHKD >= 0 ? '+' : ''}${netHKD.toStringAsFixed(0)} HKD',
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: hkdColor,
-                    fontFeatures: AppColors.tabular),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
-                style: TextStyle(
-                    fontSize: 12,
-                    color: cnyColor,
-                    fontFeatures: AppColors.tabular),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${netHKD >= 0 ? '+' : ''}${netHKD.toStringAsFixed(0)} HKD',
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: hkdColor,
+                        fontFeatures: AppColors.tabular),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: cnyColor,
+                        fontFeatures: AppColors.tabular),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -590,18 +555,18 @@ class _InsertGap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 12,
+      height: 22,
       child: Align(
         alignment: Alignment.centerRight,
         child: InkWell(
           onTap: onInsert,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(6),
           child: Container(
-            width: 24,
-            height: 12,
+            width: 46,
+            height: 22,
             alignment: Alignment.center,
             child: Icon(Icons.add,
-                size: 12, color: AppColors.textMuted.withValues(alpha: 0.55)),
+                size: 15, color: AppColors.textMuted.withValues(alpha: 0.7)),
           ),
         ),
       ),
@@ -852,7 +817,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
             tooltip: '本场牌谱',
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
             onPressed: () {
               final ms = timer.startTime?.millisecondsSinceEpoch;
               if (ms == null) return;
@@ -866,7 +831,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
             icon: Icon(Icons.style_outlined, size: 18, color: sub),
           ),
           SizedBox(
-            height: 28,
+            height: 36,
             child: OutlinedButton(
               onPressed: paused
                   ? () => context.read<TableTimerProvider>().resume()
@@ -875,7 +840,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                 foregroundColor: fg,
                 side: BorderSide(color: fg.withValues(alpha: 0.5)),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                minimumSize: const Size(0, 28),
+                minimumSize: const Size(0, 36),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -887,14 +852,14 @@ class _TableTimerBarState extends State<_TableTimerBar> {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            height: 28,
+            height: 36,
             child: FilledButton(
               onPressed: () => _finish(context),
               style: FilledButton.styleFrom(
                 backgroundColor: paused ? AppColors.seed : Colors.white,
                 foregroundColor: paused ? Colors.white : AppColors.seed,
                 padding: const EdgeInsets.symmetric(horizontal: 13),
-                minimumSize: const Size(0, 28),
+                minimumSize: const Size(0, 36),
                 textStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
@@ -957,14 +922,19 @@ class _TableTimerBarState extends State<_TableTimerBar> {
         ),
       ),
     );
-    // 记账页返回但没保存：恢复计时（暂停态，工时冻结在收工那刻），本次时长不丢
+    // 记账页返回但没保存 = 本次不记录（方案A）：计时直接结束，
+    // 底部给一次「恢复计时」的反悔窗口（恢复成暂停态，工时冻在收工那刻）
     if (saved != true && snap != null && context.mounted) {
-      await timer.restore(snap);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('未保存记账，已恢复本次计时')),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('本次未记录，已结束计时'),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: '恢复计时',
+            onPressed: () => timer.restore(snap),
+          ),
+        ),
+      );
     }
   }
 }

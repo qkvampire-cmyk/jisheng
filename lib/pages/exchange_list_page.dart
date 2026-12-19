@@ -55,7 +55,7 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
           }
           return provider.records
               .where((r) =>
-                  r.createTime.isAfter(_timeRange.customStart!) &&
+                  !r.createTime.isBefore(_timeRange.customStart!) &&
                   r.createTime.isBefore(
                       _timeRange.customEnd!.add(const Duration(days: 1))))
               .toList();
@@ -92,7 +92,7 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除', style: TextStyle(color: Colors.red)),
+            child: const Text('删除', style: TextStyle(color: AppColors.loss)),
           ),
         ],
       ),
@@ -234,9 +234,9 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: AppColors.surfaceTint,
-        border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        border: Border(top: BorderSide(color: AppColors.hairline)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,9 +244,9 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
           if (outRecords.isNotEmpty)
             _buildSummaryBlock(provider, outRecords, true),
           if (outRecords.isNotEmpty && inRecords.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Divider(height: 1, color: Colors.grey.shade300),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Divider(height: 1, color: AppColors.barLine),
             ),
           if (inRecords.isNotEmpty)
             _buildSummaryBlock(provider, inRecords, false),
@@ -290,26 +290,28 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(amountLine,
-                style: TextStyle(fontSize: 13, color: AppColors.win)),
-            Text(
-              '平均汇率  ${avgRate.toStringAsFixed(4)}',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: rateGood ? AppColors.win : AppColors.loss,
+                style: const TextStyle(
+                    fontSize: 13, color: AppColors.textPrimary)),
+            if (avgRate > 0)
+              Text(
+                '平均汇率  ${avgRate.toStringAsFixed(4)}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: rateGood ? AppColors.win : AppColors.loss,
+                ),
               ),
-            ),
             if (pending > 0)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.orange.shade50,
+                  color: AppColors.warnBg,
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: Colors.orange.shade200),
+                  border: Border.all(color: AppColors.warnBorder),
                 ),
                 child: Text(
                   '$pending 笔待结汇',
-                  style: TextStyle(fontSize: 11, color: Colors.orange.shade700),
+                  style: const TextStyle(fontSize: 11, color: AppColors.warn),
                 ),
               ),
           ],
@@ -416,15 +418,15 @@ class _ExchangeCard extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.orange.shade50,
+                              color: AppColors.warnBg,
                               borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.orange.shade200),
+                              border: Border.all(color: AppColors.warnBorder),
                             ),
-                            child: Text(
+                            child: const Text(
                               '待结汇',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.orange.shade700,
+                                color: AppColors.warn,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -468,13 +470,7 @@ class _ExchangeCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  if (isPending)
-                    Text(
-                      '待结汇',
-                      style: TextStyle(
-                          fontSize: 12, color: Colors.orange.shade400),
-                    )
-                  else
+                  if (!isPending)
                     Text(
                       record.direction == ExchangeDirection.cnyToHkd
                           ? '付 ${_fmt(record.bankCny, decimals: 2)} CNY'
@@ -532,11 +528,13 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
       _direction = r.direction;
       _operationTime = r.createTime;
       _hkdController.text = r.hkdCash.toStringAsFixed(0);
-      _cnyController.text = r.bankCny.toStringAsFixed(2);
-      _rateController.text = r.actualRate.toStringAsFixed(4);
+      _cnyController.text = r.bankCny > 0 ? r.bankCny.toStringAsFixed(2) : '';
+      _rateController.text =
+          r.actualRate > 0 ? r.actualRate.toStringAsFixed(4) : '';
       _feeController.text = r.fee > 0 ? r.fee.toStringAsFixed(0) : '';
       _remarkController.text = r.remark ?? '';
-      _manualRate = true;
+      // 待结汇记录（汇率 = 0）保持自动模式：补填到账金额后汇率自动重算
+      _manualRate = r.actualRate > 0;
     } else {
       _operationTime = DateTime.now();
       _feeController.text = '';
@@ -576,10 +574,11 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(_operationTime),
     );
-    if (time == null) return;
+    // 取消时间选择：保留已选日期（沿用原时间）
+    final t = time ?? TimeOfDay.fromDateTime(_operationTime);
     setState(() {
       _operationTime =
-          DateTime(date.year, date.month, date.day, time.hour, time.minute);
+          DateTime(date.year, date.month, date.day, t.hour, t.minute);
     });
   }
 
@@ -590,6 +589,13 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
     final cny = double.tryParse(_cnyController.text) ?? 0;
     final rate = double.tryParse(_rateController.text) ?? 0;
     final fee = double.tryParse(_feeController.text) ?? 0;
+
+    if (cny > 0 && rate <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('到账金额 > 0 时汇率必须大于 0')),
+      );
+      return;
+    }
 
     final record = ExchangeRecord(
       id: widget.existing?.id,
@@ -810,7 +816,7 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.surfaceTint,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(

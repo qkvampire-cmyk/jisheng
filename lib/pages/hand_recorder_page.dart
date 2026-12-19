@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/hand_history.dart';
 import '../providers/hand_history_provider.dart';
+import '../providers/poker_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/hand_engine.dart';
 import '../widgets/app_appbar.dart';
+import '../widgets/app_chip.dart';
 import '../widgets/card_picker.dart';
 import '../widgets/number_pad_sheet.dart';
 import '../widgets/playing_card.dart';
@@ -30,7 +32,9 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
   List<String> _boardPick = [];
   String? _betMode; // 'bet' | 'raise'
   String? _winnerSel;
-  List<String> _villain = [];
+
+  /// 各座位摊牌亮出的牌（seat → 2 张牌）
+  final Map<String, List<String>> _shownCards = {};
   int? _handId;
   bool _finalizing = false;
   bool _dirty = false;
@@ -43,7 +47,16 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     _noteCtrl = TextEditingController(text: widget.hand.note ?? '');
     _handId = widget.hand.id;
     _winnerSel = widget.hand.winnerSeat;
-    _villain = parseCards(widget.hand.villainCards ?? '');
+    for (final e in _events) {
+      if (e.kind == 'show' && e.seat != null && e.cards.isNotEmpty) {
+        _shownCards[e.seat!] = [...e.cards];
+      }
+    }
+    // 旧版牌谱（只有 result.villainCards）：归到赢家头上
+    final legacy = parseCards(widget.hand.villainCards ?? '');
+    if (_shownCards.isEmpty && legacy.isNotEmpty && _winnerSel != null) {
+      _shownCards[_winnerSel!] = legacy;
+    }
   }
 
   @override
@@ -69,6 +82,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     }
     final done = _events.any((e) => e.kind == 'result');
     final noteText = _noteCtrl.text.trim();
+    final winnerShown = winnerSeat == null ? null : _shownCards[winnerSeat];
     return HandHistory(
       id: _handId,
       recordId: widget.hand.recordId,
@@ -80,11 +94,14 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
       strBb: _setup.strBb,
       heroSeat: _setup.heroSeat,
       effectiveBb: _setup.effectiveBb,
+      stacks: Map<String, double>.of(_setup.stacks),
       heroCards: _setup.heroCards,
       events: [..._events],
       resultBb: resultBb,
       winnerSeat: winnerSeat,
-      villainCards: (vc == null || vc.isEmpty) ? null : cardsToStr(vc),
+      villainCards: winnerShown == null || winnerShown.isEmpty
+          ? ((vc == null || vc.isEmpty) ? null : cardsToStr(vc))
+          : cardsToStr(winnerShown),
       note: noteText.isEmpty ? null : noteText,
       isDraft: !done,
       createdAt: widget.hand.createdAt,
@@ -96,9 +113,15 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final provider = context.read<HandHistoryProvider>();
     final hand = _buildHand();
     if (_handId == null) {
-      _handId = await provider.addHand(hand);
+      final newId = await provider.addHand(hand);
+      _handId = newId;
     } else {
       await provider.updateHand(hand);
+    }
+    if (!mounted) return;
+    // 已挂场次：牌谱变化会重写该场次的「牌谱备注」，通知账单/统计刷新
+    if (hand.recordId != null) {
+      await context.read<PokerProvider>().loadRecords();
     }
   }
 
@@ -138,6 +161,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     _persist();
     _scrollCrumbToEnd();
     if (removed.isEmpty) return;
+    final baseLen = _events.length;
     final label = _eventChipLabel(removed.first);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -146,6 +170,8 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         action: SnackBarAction(
           label: '恢复',
           onPressed: () {
+            // 期间又记了新步骤 / 页面已退出 → 不允许把旧事件拼回末尾
+            if (!mounted || _events.length != baseLen) return;
             setState(() => _events = [..._events, ...removed]);
             _persist();
             _scrollCrumbToEnd();
@@ -155,11 +181,8 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     );
   }
 
+  /// 系统返回键 = 保存并退出（撤销用顶部撤销按钮，不再用返回键当撤销）
   Future<void> _handleSystemBack() async {
-    if (_dirty && _events.isNotEmpty) {
-      _undo();
-      return;
-    }
     await _exit();
   }
 
@@ -167,10 +190,31 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final id = _handId;
     final provider = context.read<HandHistoryProvider>();
     if (_events.isEmpty && id != null) {
+      if (!widget.hand.isDraft) {
+        // 已结算牌谱被撤到 0 步：不静默删除，先确认
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('丢弃这手牌谱？'),
+            content: const Text('这手牌已经结算过，但步骤已被全部撤销。退出将删除这手牌谱。'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('继续编辑'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('丢弃并退出'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true || !mounted) return;
+      }
       // 空草稿：删掉空壳
       _handId = null;
       await provider.deleteHand(id);
-    } else if (_events.isNotEmpty) {
+    } else if (_events.isNotEmpty || _dirty) {
       await _persist();
     }
     if (mounted) Navigator.pop(context);
@@ -235,7 +279,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF16261F), Color(0xFF0A1510)],
+          colors: [AppColors.feltBoardTop, AppColors.feltBoardBottom],
         ),
         borderRadius: BorderRadius.circular(16),
       ),
@@ -270,6 +314,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final tag = actionText.isNotEmpty ? actionText : postTag;
     final isPost = actionText.isEmpty && postTag.isNotEmpty;
     final heroCards = parseCards(_setup.heroCards);
+    final shown = state.shownCards[seat];
     return Opacity(
       opacity: folded ? 0.4 : 1.0,
       child: GestureDetector(
@@ -291,6 +336,16 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                       card: heroCards.length > 1 ? heroCards[1] : '',
                       width: 13,
                       height: 18),
+                ] else if (shown != null && shown.isNotEmpty) ...[
+                  PlayingCard(
+                      card: shown.isNotEmpty ? shown[0] : '',
+                      width: 13,
+                      height: 18),
+                  const SizedBox(width: 1),
+                  PlayingCard(
+                      card: shown.length > 1 ? shown[1] : '',
+                      width: 13,
+                      height: 18),
                 ] else ...[
                   const PlayingCard(card: '', faceDown: true, width: 9, height: 12),
                   const SizedBox(width: 1),
@@ -303,15 +358,15 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 color: isActor
-                    ? const Color(0xFF1F7A4D)
-                    : const Color(0xFF16382B),
+                    ? AppColors.feltSeatActive
+                    : AppColors.feltSeat,
                 borderRadius: BorderRadius.circular(6),
                 border: Border.all(
                   color: isActor
                       ? Colors.amber.shade300
                       : (isHero
                           ? Colors.amber.shade300
-                          : const Color(0xFF3E6452)),
+                          : AppColors.feltSeatBorder),
                   width: isActor ? 1.4 : (isHero ? 1.1 : 0.7),
                 ),
               ),
@@ -319,7 +374,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                 positionCn(seat),
                 style: TextStyle(
                   fontSize: 8.5,
-                  color: isActor ? Colors.white : const Color(0xFFE8F2EC),
+                  color: isActor ? Colors.white : AppColors.feltSeatText,
                   fontWeight: isActor ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
@@ -365,6 +420,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                   card: i < state.board.length ? state.board[i] : '',
                   width: 17,
                   height: 23,
+                  onDark: true,
                 ),
               ),
           ],
@@ -387,7 +443,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
   Widget _buildBreadcrumb() {
     final chips = <Widget>[
       _crumbChip(
-        '${positionCn(_setup.heroSeat)}·${fmtBb(_setup.effectiveBb)}BB·${parseCards(_setup.heroCards).map(cardLabel).join()}',
+        '${positionCn(_setup.heroSeat)}·${fmtBb(_setup.stackOf(_setup.heroSeat))}BB·${parseCards(_setup.heroCards).map(cardLabel).join()}',
         null,
       ),
     ];
@@ -420,7 +476,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: index == null
-                  ? Colors.grey.shade300
+                  ? AppColors.barLine
                   : AppColors.seed.withValues(alpha: 0.35),
             ),
           ),
@@ -447,6 +503,8 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         return '其余全过×${e.seats.length}';
       case 'board':
         return e.cards.map(cardLabel).join(' ');
+      case 'show':
+        return '${positionCn(e.seat ?? '')} 亮 ${e.cards.map(cardLabel).join()}';
       case 'result':
         final r = e.resultBb ?? 0;
         return '结果 ${r >= 0 ? '+' : '-'}${fmtBb(r.abs())}';
@@ -508,9 +566,11 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final actor = state.actor!;
     final isHero = actor == _setup.heroSeat;
     final toCall = state.toCall;
-    final subLine = toCall > 0
+    final remaining = _setup.stackOf(actor) - (state.contrib[actor] ?? 0);
+    final baseSub = toCall > 0
         ? '需跟 ${fmtBb(toCall)} BB（约 ${(toCall * _setup.bbHkd).toStringAsFixed(0)} HKD）'
         : (state.currentMax > 0 ? '' : '无人下注 · 可过牌或下注');
+    final subLine = '$baseSub · 筹码 ${fmtBb(remaining)}BB';
     return Column(
       children: [
         const Spacer(),
@@ -582,6 +642,8 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final actor = state.actor!;
     final toCall = state.toCall;
     final isRaise = state.currentMax > 0;
+    final remaining = _setup.stackOf(actor) - (state.contrib[actor] ?? 0);
+    final shortCall = toCall > 0 && toCall >= remaining - 1e-9;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Row(
@@ -596,11 +658,17 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
           const SizedBox(width: 8),
           Expanded(
             child: _bigBtn(
-              toCall > 0 ? '跟注 ${fmtBb(toCall)}' : '过牌',
+              shortCall
+                  ? '全下 ${fmtBb(remaining)}'
+                  : (toCall > 0 ? '跟注 ${fmtBb(toCall)}' : '过牌'),
               color: AppColors.textPrimary,
               onTap: () {
                 if (toCall > 0) {
-                  _addEvent(HandEvent.action(actor, 'call', toCall));
+                  if (shortCall) {
+                    _addEvent(HandEvent.action(actor, 'allin', remaining));
+                  } else {
+                    _addEvent(HandEvent.action(actor, 'call', toCall));
+                  }
                 } else {
                   _addEvent(HandEvent.action(actor, 'check'));
                 }
@@ -626,7 +694,10 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     if (actor == null || actor == _setup.heroSeat) {
       return const SizedBox(height: 32);
     }
+    // 批量按钮不能替 hero 做决定
+    final heroPending = state.pending.contains(_setup.heroSeat);
     if (state.hasAggressive) {
+      if (heroPending) return const SizedBox(height: 32);
       return SizedBox(
         height: 32,
         child: TextButton.icon(
@@ -636,6 +707,10 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
               style: const TextStyle(fontSize: 12.5)),
         ),
       );
+    }
+    // 有人欠注（需要跟注）时不能全过牌
+    if (heroPending || state.toCall > 1e-9) {
+      return const SizedBox(height: 32);
     }
     return SizedBox(
       height: 32,
@@ -686,8 +761,8 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
       }
     }
 
-    final remaining = _setup.effectiveBb - (state.contrib[actor] ?? 0);
-    final allinDelta = remaining < toCall ? toCall : remaining;
+    final remaining = _setup.stackOf(actor) - (state.contrib[actor] ?? 0);
+    final allinDelta = remaining < 0 ? 0.0 : remaining;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -746,6 +821,12 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     final myStreet = state.streetContrib[actor] ?? 0;
     final delta = toValue - myStreet;
     if (delta <= 1e-9) return;
+    final remaining = _setup.stackOf(actor) - (state.contrib[actor] ?? 0);
+    if (delta >= remaining - 1e-9) {
+      // 加注额超过剩余筹码 → 只能全下
+      _addEvent(HandEvent.action(actor, 'allin', remaining < 0 ? 0 : remaining));
+      return;
+    }
     _addEvent(HandEvent.action(
         actor, _betMode == 'raise' ? 'raise' : 'bet', delta));
   }
@@ -756,30 +837,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     bool danger = false,
     VoidCallback? onTap,
   }) {
-    final color = danger ? AppColors.loss : AppColors.seed;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? color.withValues(alpha: 0.14) : AppColors.surfaceTint,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: active ? color : Colors.grey.shade300),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: active
-                ? color
-                : (danger ? AppColors.loss : AppColors.textPrimary),
-          ),
-        ),
-      ),
-    );
+    return AppChip(label, selected: active, danger: danger, onTap: onTap);
   }
 
   // ---- 发公共牌 ----
@@ -900,7 +958,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
           ),
           const SizedBox(height: 10),
           if (aliveOthers.isNotEmpty) ...[
-            const Text('赢家座位（我输时选，选填）',
+            const Text('赢家座位（我输时选）',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             const SizedBox(height: 4),
             Wrap(
@@ -918,22 +976,26 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             ),
             const SizedBox(height: 10),
           ],
-          Row(
-            children: [
-              const Text('对手亮牌（选填）',
-                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-              const SizedBox(width: 8),
-              for (final c in _villain) ...[
-                PlayingCard(card: c, width: 22, height: 30),
-                const SizedBox(width: 3),
+          if (aliveOthers.isNotEmpty) ...[
+            const Text('摊牌亮牌（选填 · 看到谁亮就记谁）',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final s in aliveOthers)
+                  _chipBtn(
+                    _shownCards[s] == null
+                        ? '${positionCn(s)} 亮牌'
+                        : '${positionCn(s)} ${_shownCards[s]!.map(cardLabel).join()}',
+                    active: _shownCards[s] != null,
+                    onTap: () => _pickShownCards(s),
+                  ),
               ],
-              TextButton(
-                onPressed: _pickVillainCards,
-                child: Text(_villain.isEmpty ? '选牌' : '重选'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (!heroFolded)
             SizedBox(
               height: 54,
@@ -949,7 +1011,14 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
               ),
             ),
           if (!heroFolded) const SizedBox(height: 8),
-          if (state.lastStanding == null || heroFolded)
+          if (state.lastStanding == null || heroFolded) ...[
+            if (state.lastStanding == null && _winnerSel == null)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Text('先在上面选赢家座位，才能记录输赢',
+                    style:
+                        TextStyle(fontSize: 12, color: AppColors.textMuted)),
+              ),
             SizedBox(
               height: 54,
               child: OutlinedButton(
@@ -959,13 +1028,15 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
                   textStyle: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700),
                 ),
-                onPressed: _finalizing
+                onPressed: (_finalizing ||
+                        (state.lastStanding == null && _winnerSel == null))
                     ? null
                     : () => _finalize(
                         loseAmt, _winnerSel ?? state.defaultWinnerSeat),
                 child: Text('我输了  -${fmtBb(loseAmt.abs())} BB'),
               ),
             ),
+          ],
           const SizedBox(height: 8),
         ],
       ),
@@ -986,11 +1057,20 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     setState(() {
       _finalizing = true;
       _dirty = true;
-      _events.removeWhere((e) => e.kind == 'result');
+      _events.removeWhere((e) => e.kind == 'result' || e.kind == 'show');
+      // 亮牌事件放在结算前，重放时能按座位读出
+      _shownCards.forEach((seat, cards) {
+        if (cards.length == 2) {
+          _events.add(HandEvent.show(seat, [...cards]));
+        }
+      });
+      final winnerShown =
+          winnerSeat == null ? null : _shownCards[winnerSeat];
       _events.add(HandEvent.result(
         resultBb: resultBb,
         winnerSeat: winnerSeat,
-        villainCards: _villain.isEmpty ? null : [..._villain],
+        villainCards:
+            winnerShown == null || winnerShown.isEmpty ? null : [...winnerShown],
       ));
     });
     await _persist();
@@ -1006,15 +1086,23 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     }
   }
 
-  Future<void> _pickVillainCards() async {
-    final picked = <String>[];
-    final result = await showDialog<List<String>>(
+  /// 记录某座位摊牌亮出的两张牌（再点一次可清除）
+  Future<void> _pickShownCards(String seat) async {
+    final picked = <String>[...?_shownCards[seat]];
+    final result = await showDialog<List<String>?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) {
-          final used = {...parseCards(_setup.heroCards), ...picked};
+          final used = {
+            ...parseCards(_setup.heroCards),
+            ...picked,
+          };
+          // 其它座位已亮出的牌也算已用
+          _shownCards.forEach((other, cards) {
+            if (other != seat) used.addAll(cards);
+          });
           return AlertDialog(
-            title: const Text('对手亮牌（选 2 张）'),
+            title: Text('${positionCn(seat)} 亮牌（选 2 张）'),
             contentPadding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
             content: SizedBox(
               width: 300,
@@ -1032,6 +1120,11 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
               ),
             ),
             actions: [
+              if (_shownCards.containsKey(seat))
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, <String>[]),
+                  child: const Text('清除'),
+                ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('取消'),
@@ -1047,6 +1140,14 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
         },
       ),
     );
-    if (result != null) setState(() => _villain = result);
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        _shownCards.remove(seat);
+      } else {
+        _shownCards[seat] = [...result];
+      }
+      _dirty = true;
+    });
   }
 }

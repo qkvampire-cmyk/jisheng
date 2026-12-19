@@ -5,6 +5,7 @@ import '../providers/hand_history_provider.dart';
 import '../theme/app_colors.dart';
 import '../utils/hand_engine.dart';
 import '../widgets/app_appbar.dart';
+import '../widgets/app_chip.dart';
 import '../widgets/card_picker.dart';
 import '../widgets/number_pad_sheet.dart';
 import '../widgets/playing_card.dart';
@@ -38,8 +39,39 @@ class _HandSetupPageState extends State<HandSetupPage> {
   final List<String> _heroCards = [];
   bool _starting = false;
 
+  /// 单独改过筹码的座位（空 = 全部按 _effBb）
+  final Map<String, double> _stacks = {};
+
+  double _stackOf(String seat) => _stacks[seat] ?? _effBb;
+
   static const List<double> _effOptions = [100, 150, 200, 300];
   static const List<String> _blindOptions = ['50/100', '100/200', '200/400'];
+
+  /// 改默认有效筹码 → 清掉所有单独设置（回到全桌一致）
+  void _setEffBb(double v) {
+    setState(() {
+      _effBb = v;
+      _stacks.clear();
+    });
+  }
+
+  /// 长按座位 → 单独设该座位筹码
+  Future<void> _editSeatStack(String seat) async {
+    final v = await showNumberPad(
+      context,
+      title: '${positionCn(seat)} 筹码 (BB)',
+      initial: _stackOf(seat),
+      suffix: 'BB',
+    );
+    if (v == null || v <= 0 || !mounted) return;
+    setState(() {
+      if ((v - _effBb).abs() < 0.01) {
+        _stacks.remove(seat);
+      } else {
+        _stacks[seat] = v;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -83,6 +115,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
       strBb: strBb,
       heroSeat: _heroSeat,
       effectiveBb: _effBb,
+      stacks: Map<String, double>.of(_stacks),
       heroCards: cardsToStr(_heroCards),
       events: const [],
       resultBb: 0,
@@ -110,21 +143,22 @@ class _HandSetupPageState extends State<HandSetupPage> {
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFF16261F), Color(0xFF0A1510)],
+                colors: [AppColors.feltBoardTop, AppColors.feltBoardBottom],
               ),
               borderRadius: BorderRadius.circular(16),
             ),
             padding: const EdgeInsets.symmetric(vertical: 2),
             child: PokerTable(
-              height: 236,
+              height: 244,
               seatWidth: 62,
-              seatHeight: 48,
+              seatHeight: 54,
               onTapSeat: (seat) => setState(() => _heroSeat = seat),
+              onLongPressSeat: _editSeatStack,
             center: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${positionCn(_heroSeat)} · ${fmtBb(_effBb)}BB',
+                  '${positionCn(_heroSeat)} · ${fmtBb(_stackOf(_heroSeat))}BB',
                   style: TextStyle(
                     fontSize: 12,
                     color: Colors.white.withValues(alpha: 0.85),
@@ -133,7 +167,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '点座位选你的位置',
+                  '点座位选我的位置 · 长按座位改筹码',
                   style: TextStyle(
                       fontSize: 10, color: Colors.white.withValues(alpha: 0.5)),
                 ),
@@ -141,6 +175,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
             ),
             seatBuilder: (ctx, seat) {
               final selected = seat == _heroSeat;
+              final custom = _stacks.containsKey(seat);
               return Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -149,13 +184,13 @@ class _HandSetupPageState extends State<HandSetupPage> {
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                     decoration: BoxDecoration(
                       color: selected
-                          ? const Color(0xFF1F7A4D)
-                          : const Color(0xFF16382B),
+                          ? AppColors.feltSeatActive
+                          : AppColors.feltSeat,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: selected
                             ? Colors.amber.shade300
-                            : const Color(0xFF3E6452),
+                            : AppColors.feltSeatBorder,
                         width: selected ? 1.5 : 0.7,
                       ),
                     ),
@@ -163,26 +198,25 @@ class _HandSetupPageState extends State<HandSetupPage> {
                       positionCn(seat),
                       style: TextStyle(
                         fontSize: 9.5,
-                        color: selected
-                            ? Colors.white
-                            : const Color(0xFFE8F2EC),
+                        color: selected ? Colors.white : AppColors.feltSeatText,
                         fontWeight:
                             selected ? FontWeight.w800 : FontWeight.w600,
                       ),
                     ),
                   ),
-                  if (selected)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        '我',
-                        style: TextStyle(
-                          fontSize: 9,
-                          color: Colors.amber.shade300,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${fmtBb(_stackOf(seat))}BB${custom ? '*' : ''}',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w600,
+                        color: custom
+                            ? Colors.amber.shade300
+                            : Colors.white.withValues(alpha: 0.75),
                       ),
                     ),
+                  ),
                 ],
               );
             },
@@ -196,7 +230,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
             children: [
               for (final v in _effOptions)
                 _chip('${fmtBb(v)}BB', (_effBb - v).abs() < 0.01, () {
-                  setState(() => _effBb = v);
+                  _setEffBb(v);
                 }),
               _chip(
                 _effOptions.any((v) => (v - _effBb).abs() < 0.01)
@@ -206,53 +240,53 @@ class _HandSetupPageState extends State<HandSetupPage> {
                 () async {
                   final v = await showNumberPad(context,
                       title: '有效筹码 (BB)', initial: _effBb, suffix: 'BB');
-                  if (v != null && v > 0) setState(() => _effBb = v);
+                  if (v != null && v > 0) _setEffBb(v);
                 },
               ),
             ],
           ),
+          if (_stacks.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(
+                '有座位单独设了筹码（带 * 号）；改上面的有效筹码会全部重置',
+                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+              ),
+            ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _sectionTitle('盲注'),
-              const Spacer(),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final b in _blindOptions)
-                    _chip(b, _blinds == b, () => setState(() => _blinds = b)),
-                  _chip(
-                    _blindOptions.contains(_blinds) ? '自定义' : _blinds,
-                    !_blindOptions.contains(_blinds),
-                    _editBlinds,
-                  ),
-                ],
+              for (final b in _blindOptions)
+                _chip(b, _blinds == b, () => setState(() => _blinds = b)),
+              _chip(
+                _blindOptions.contains(_blinds) ? '自定义' : _blinds,
+                !_blindOptions.contains(_blinds),
+                _editBlinds,
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Row(
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _sectionTitle('前注 / 抓头'),
-              const Spacer(),
-              Wrap(
-                spacing: 6,
-                children: [
-                  _chip('无', _anteMode == 'none',
-                      () => setState(() => _anteMode = 'none')),
-                  _chip(
-                    _anteMode == 'ante'
-                        ? 'ANTE ${fmtBb(_anteBb)}BB'
-                        : 'ANTE',
-                    _anteMode == 'ante',
-                    () => setState(() => _anteMode = 'ante'),
-                  ),
-                  _chip(
-                    _anteMode == 'str' ? 'STR ${fmtBb(_strBb)}BB' : 'STR',
-                    _anteMode == 'str',
-                    () => setState(() => _anteMode = 'str'),
-                  ),
-                ],
+              _chip('无', _anteMode == 'none',
+                  () => setState(() => _anteMode = 'none')),
+              _chip(
+                _anteMode == 'ante' ? 'ANTE ${fmtBb(_anteBb)}BB' : 'ANTE',
+                _anteMode == 'ante',
+                () => setState(() => _anteMode = 'ante'),
+              ),
+              _chip(
+                _anteMode == 'str' ? 'STR ${fmtBb(_strBb)}BB' : 'STR',
+                _anteMode == 'str',
+                () => setState(() => _anteMode = 'str'),
               ),
             ],
           ),
@@ -360,34 +394,16 @@ class _HandSetupPageState extends State<HandSetupPage> {
   Widget _sectionTitle(String t) {
     return Text(
       t,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecondary,
+      ),
     );
   }
 
   Widget _chip(String label, bool selected, VoidCallback onTap) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.seed.withValues(alpha: 0.12)
-              : AppColors.surfaceTint,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-              color: selected ? AppColors.seed : Colors.grey.shade300),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? AppColors.seed : AppColors.textPrimary,
-          ),
-        ),
-      ),
-    );
+    return AppChip(label, selected: selected, onTap: onTap);
   }
 
   Future<void> _editBlinds() async {

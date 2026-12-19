@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_colors.dart';
 import '../utils/hand_engine.dart';
 
 /// 扑克牌卡片：白底圆角 + 点数 + 花色（自绘，无图片素材）
@@ -9,12 +10,16 @@ class PlayingCard extends StatelessWidget {
   final double height;
   final bool faceDown;
 
+  /// 空位底色是否用深色底样式（牌桌/分享图深色区域）
+  final bool onDark;
+
   const PlayingCard({
     super.key,
     required this.card,
     this.width = 30,
     this.height = 42,
     this.faceDown = false,
+    this.onDark = false,
   });
 
   @override
@@ -40,8 +45,15 @@ class PlayingCard extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(width * 0.16),
-          color: Colors.white.withValues(alpha: 0.08),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 0.8),
+          color: onDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : AppColors.surfaceTint,
+          border: Border.all(
+            color: onDark
+                ? Colors.white.withValues(alpha: 0.22)
+                : AppColors.barLine,
+            width: 0.8,
+          ),
         ),
       );
     }

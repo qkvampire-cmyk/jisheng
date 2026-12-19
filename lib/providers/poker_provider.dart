@@ -40,13 +40,21 @@ class PokerProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    await _loadExchangeRate();
-    await _loadLastLocation();
-    await _loadLastTableType();
-    await _loadTimeRange();
-    await _loadTripEnded();
-    await loadRecords();
-    await loadLocations();
+    try {
+      await _loadExchangeRate();
+      await _loadLastLocation();
+      await _loadLastTableType();
+      await _loadTimeRange();
+      await _loadTripEnded();
+      await loadRecords();
+      await loadLocations();
+    } catch (e) {
+      // 任何一步失败也不能让账单页永久转圈
+      debugPrint('PokerProvider.init 失败: $e');
+      try {
+        await loadRecords();
+      } catch (_) {}
+    }
 
     _isLoading = false;
     notifyListeners();
@@ -103,7 +111,11 @@ class PokerProvider extends ChangeNotifier {
     List<int>? tripIds;
     final tripStr = prefs.getString('time_range_trip_ids');
     if (tripStr != null && tripStr.isNotEmpty) {
-      tripIds = tripStr.split(',').map(int.parse).toList();
+      tripIds = <int>[];
+      for (final part in tripStr.split(',')) {
+        final v = int.tryParse(part.trim());
+        if (v != null) tripIds.add(v);
+      }
     }
     _timeRange = TimeRangeSelection(
         type: type,
@@ -232,9 +244,15 @@ class PokerProvider extends ChangeNotifier {
   /// anchor 及以上保留在当前行程，更旧的记录（不含 anchor）封存为新行程
   Future<void> insertBreakAt(PokerRecord anchor) async {
     final segs = segments;
-    final seg = segs.firstWhere((s) => s.records.any((r) => r.id == anchor.id));
+    final segIdx =
+        segs.indexWhere((s) => s.records.any((r) => r.id == anchor.id));
+    if (segIdx < 0) return;
+    final seg = segs[segIdx];
+    // 按列表下标切分（列表已按时间降序），避免同分钟记录用时间比较切错
+    final pos = seg.records.indexWhere((r) => r.id == anchor.id);
+    if (pos < 0) return;
     final ids = seg.records
-        .where((r) => r.recordTime.isBefore(anchor.recordTime))
+        .sublist(pos + 1)
         .map((r) => r.id)
         .whereType<int>()
         .toList();
@@ -246,8 +264,9 @@ class PokerProvider extends ChangeNotifier {
 
   /// 顶部终止线：把当前行程（未分组记录）封存为一趟行程，
   /// 并标记行程已结束 —— 之后新增的记录自动开启新行程
+  /// 只封存当前筛选范围内的未分组记录（所见即所得）
   Future<void> markTripEnded() async {
-    final ungrouped = _records
+    final ungrouped = filteredRecords
         .where((r) => r.tripId == null)
         .map((r) => r.id)
         .whereType<int>()
@@ -287,19 +306,20 @@ class PokerProvider extends ChangeNotifier {
     List<int> ids;
     if (tIdx == bIdx - 1) {
       // 落点在上方段 A：above → 线到 T 上方（[T..A尾] 归 B）；否则 → 线到 T 下方（T 之后更旧的归 B）
-      ids = (above
-              ? a.records.where((r) => !r.recordTime.isAfter(target.recordTime))
-              : a.records.where((r) => r.recordTime.isAfter(target.recordTime)))
+      final pos = a.records.indexWhere((r) => r.id == target.id);
+      if (pos < 0) return;
+      ids = a.records
+          .sublist(above ? pos : pos + 1)
           .map((r) => r.id)
           .whereType<int>()
           .toList();
       if (ids.isNotEmpty) await _db.assignTrip(ids, b.tripId);
     } else {
       // 落点在下方段 B：above → 线到 T 上方（[B头..T 之前] 归 A）；否则 → [B头..T] 归 A
-      ids = (above
-              ? b.records.where((r) => r.recordTime.isBefore(target.recordTime))
-              : b.records
-                  .where((r) => !r.recordTime.isAfter(target.recordTime)))
+      final pos = b.records.indexWhere((r) => r.id == target.id);
+      if (pos < 0) return;
+      ids = b.records
+          .sublist(0, above ? pos : pos + 1)
           .map((r) => r.id)
           .whereType<int>()
           .toList();
@@ -395,7 +415,12 @@ class PokerProvider extends ChangeNotifier {
 
   /// 亏损场次
   int lossSessions(List<PokerRecord> list) {
-    return list.where((r) => !r.isProfit).length;
+    return list.where((r) => r.amount < 0).length;
+  }
+
+  /// 保本场次（盈亏 0）
+  int breakevenSessions(List<PokerRecord> list) {
+    return list.where((r) => r.amount == 0).length;
   }
 
   /// 累计净盈亏（港币）
@@ -422,7 +447,7 @@ class PokerProvider extends ChangeNotifier {
   double maxLossHKD(List<PokerRecord> list) {
     if (list.isEmpty) return 0;
     final losses = list
-        .where((r) => !r.isProfit)
+        .where((r) => r.amount < 0)
         .map((r) => r.getAmountIn('HKD', _exchangeRate).abs());
     if (losses.isEmpty) return 0;
     return losses.reduce((a, b) => a > b ? a : b);

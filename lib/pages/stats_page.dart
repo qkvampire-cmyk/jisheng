@@ -4,6 +4,7 @@ import '../models/poker_record.dart';
 import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
 import '../theme/app_colors.dart';
+import '../widgets/trip_picker.dart';
 import 'record_edit_page.dart';
 
 class StatsPage extends StatelessWidget {
@@ -31,6 +32,10 @@ class StatsPage extends StatelessWidget {
                       Text('暂无数据',
                           style: TextStyle(
                               color: AppColors.textSecondary, fontSize: 16)),
+                      const SizedBox(height: 8),
+                      Text('记账后这里会显示汇总统计',
+                          style: TextStyle(
+                              color: AppColors.textMuted, fontSize: 13)),
                     ],
                   ),
                 )
@@ -63,57 +68,73 @@ class StatsPage extends StatelessWidget {
           const Text('统计范围：', style: TextStyle(fontSize: 13)),
           const SizedBox(width: 6),
           Expanded(
-            child: DropdownButtonFormField<String>(
-              value: range.type.name,
-              isDense: true,
-              decoration: const InputDecoration(
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                border: OutlineInputBorder(),
-                isDense: true,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.barLine),
+                borderRadius: BorderRadius.circular(6),
+                color: Colors.white,
               ),
-              items: const [
-                DropdownMenuItem(value: 'all', child: Text('全部数据')),
-                DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
-                DropdownMenuItem(value: 'thisYear', child: Text('今年')),
-                DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
-                DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
-                DropdownMenuItem(value: 'custom', child: Text('自定义')),
-              ],
-              onChanged: (v) async {
-                if (v == 'custom') {
-                  final picked = await showDateRangePicker(
-                    context: context,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                    initialDateRange: (range.type == TimeRangeType.custom &&
-                            range.customStart != null &&
-                            range.customEnd != null)
-                        ? DateTimeRange(
-                            start: range.customStart!,
-                            end: range.customEnd!,
-                          )
-                        : null,
-                  );
-                  if (picked != null && context.mounted) {
-                    context.read<PokerProvider>().setTimeRange(
-                          TimeRangeSelection(
-                            type: TimeRangeType.custom,
-                            customStart: picked.start,
-                            customEnd: picked.end,
-                          ),
-                        );
+              child: DropdownButton<String>(
+                value: range.type.name,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: const [
+                  DropdownMenuItem(value: 'all', child: Text('全部数据')),
+                  DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
+                  DropdownMenuItem(value: 'thisYear', child: Text('今年')),
+                  DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
+                  DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
+                  DropdownMenuItem(value: 'custom', child: Text('自定义')),
+                  DropdownMenuItem(value: 'trip', child: Text('按行程')),
+                ],
+                onChanged: (v) async {
+                  if (v == 'custom') {
+                    final picked = await showDateRangePicker(
+                      context: context,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime.now().add(const Duration(days: 1)),
+                      initialDateRange: (range.type == TimeRangeType.custom &&
+                              range.customStart != null &&
+                              range.customEnd != null)
+                          ? DateTimeRange(
+                              start: range.customStart!,
+                              end: range.customEnd!)
+                          : null,
+                    );
+                    if (picked != null && context.mounted) {
+                      context.read<PokerProvider>().setTimeRange(
+                            TimeRangeSelection(
+                              type: TimeRangeType.custom,
+                              customStart: picked.start,
+                              customEnd: picked.end,
+                            ),
+                          );
+                    }
+                    return;
                   }
-                  return;
-                }
-                if (context.mounted) {
-                  final type =
-                      TimeRangeType.values.firstWhere((t) => t.name == v!);
-                  context
-                      .read<PokerProvider>()
-                      .setTimeRange(TimeRangeSelection(type: type));
-                }
-              },
+                  if (v == 'trip') {
+                    if (!context.mounted) return;
+                    final segs = provider.allSegments;
+                    if (segs.isEmpty) return;
+                    final result = await showTripPickerDialog(
+                        context, segs, range.tripIds);
+                    if (result != null && context.mounted) {
+                      await provider.setTimeRange(TimeRangeSelection(
+                          type: TimeRangeType.trip, tripIds: result));
+                    }
+                    return;
+                  }
+                  if (context.mounted && v != null) {
+                    final type =
+                        TimeRangeType.values.firstWhere((t) => t.name == v);
+                    context
+                        .read<PokerProvider>()
+                        .setTimeRange(TimeRangeSelection(type: type));
+                  }
+                },
+              ),
             ),
           ),
         ],
@@ -126,8 +147,10 @@ class StatsPage extends StatelessWidget {
     final totalHours = provider.totalDuration(records);
     final profitCount = provider.profitSessions(records);
     final lossCount = provider.lossSessions(records);
-    final winRate = totalSessions > 0
-        ? (profitCount / totalSessions * 100).toStringAsFixed(1)
+    final breakEven = provider.breakevenSessions(records);
+    final decided = profitCount + lossCount;
+    final winRate = decided > 0
+        ? (profitCount / decided * 100).toStringAsFixed(1)
         : '0';
 
     return Card(
@@ -152,13 +175,15 @@ class StatsPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Divider(height: 1, color: Colors.grey.shade100),
+            const Divider(height: 1, color: AppColors.hairline),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildStatItem('盈利场次', '$profitCount 场', color: AppColors.win),
                 _buildStatItem('亏损场次', '$lossCount 场', color: AppColors.loss),
+                if (breakEven > 0)
+                  _buildStatItem('保本场次', '$breakEven 场'),
               ],
             ),
           ],
@@ -167,17 +192,20 @@ class StatsPage extends StatelessWidget {
     );
   }
 
-  /// 净盈亏 Hero 卡：墨绿渐变 + 顶部聚光，全页第一视觉焦点
+  /// 净盈亏 Hero 卡：奶奶灰渐变，全页第一视觉焦点
   Widget _buildNetHeroCard(PokerProvider provider, List<PokerRecord> records) {
     final netHKD = provider.totalNetProfitHKD(records);
     final netCNY = provider.totalNetProfitCNY(records);
     final totalSessions = provider.totalSessions(records);
-    final winRate = totalSessions > 0
-        ? (provider.profitSessions(records) / totalSessions * 100)
-            .toStringAsFixed(1)
+    final profitCount = provider.profitSessions(records);
+    final decided =
+        profitCount + provider.lossSessions(records);
+    final winRate = decided > 0
+        ? (profitCount / decided * 100).toStringAsFixed(1)
         : '0';
-    final isWin = netHKD >= 0;
-    final sign = isWin ? '+' : '-';
+    final isWin = netHKD > 0;
+    final isLoss = netHKD < 0;
+    final sign = isWin ? '+' : (isLoss ? '-' : '');
 
     return Card(
       elevation: 1,
@@ -207,7 +235,9 @@ class StatsPage extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.w700,
-                    color: isWin ? AppColors.win : AppColors.loss,
+                    color: isWin
+                        ? AppColors.win
+                        : (isLoss ? AppColors.loss : AppColors.textSecondary),
                     fontFeatures: AppColors.tabular,
                     height: 1.1,
                   ),
@@ -302,7 +332,7 @@ class StatsPage extends StatelessWidget {
                     ],
                   ),
                 ),
-                Container(width: 1, height: 40, color: Colors.grey.shade100),
+                Container(width: 1, height: 40, color: AppColors.hairline),
                 GestureDetector(
                   onTap: lossRecord.isNotEmpty
                       ? () {
@@ -401,7 +431,7 @@ class StatsPage extends StatelessWidget {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w600,
-            color: color ?? Colors.black87,
+            color: color ?? AppColors.textPrimary,
           ),
         ),
       ],

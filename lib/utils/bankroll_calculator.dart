@@ -29,6 +29,10 @@ class BankrollSnapshot {
   final double exchangeNet;
   final int sessionCount;
   final int exchangeCount;
+
+  /// 基准时间点之前、未计入 BR 的场次 / 兑换笔数（仅提示用）
+  final int skippedSessionCount;
+  final int skippedExchangeCount;
   final double current;
   final List<BankrollEntry> entries;
 
@@ -40,6 +44,8 @@ class BankrollSnapshot {
     required this.exchangeNet,
     required this.sessionCount,
     required this.exchangeCount,
+    this.skippedSessionCount = 0,
+    this.skippedExchangeCount = 0,
     required this.current,
     required this.entries,
   });
@@ -81,10 +87,15 @@ BankrollSnapshot computeBankroll({
   var exchangeNet = 0.0;
   var sessionCount = 0;
   var exchangeCount = 0;
+  var skippedSessions = 0;
+  var skippedExchanges = 0;
   final entries = <BankrollEntry>[];
 
   for (final r in records) {
-    if (r.recordTime.isBefore(anchorTime)) continue;
+    if (r.recordTime.isBefore(anchorTime)) {
+      skippedSessions++;
+      continue;
+    }
     final hkd = r.getAmountIn('HKD', exchangeRate);
     sessionNet += hkd;
     sessionCount++;
@@ -97,7 +108,10 @@ BankrollSnapshot computeBankroll({
   }
 
   for (final e in exchanges) {
-    if (e.createTime.isBefore(anchorTime)) continue;
+    if (e.createTime.isBefore(anchorTime)) {
+      skippedExchanges++;
+      continue;
+    }
     final isIn = e.direction == ExchangeDirection.cnyToHkd;
     final delta = isIn ? e.hkdCash : -e.hkdCash;
     exchangeNet += delta;
@@ -120,6 +134,8 @@ BankrollSnapshot computeBankroll({
     exchangeNet: exchangeNet,
     sessionCount: sessionCount,
     exchangeCount: exchangeCount,
+    skippedSessionCount: skippedSessions,
+    skippedExchangeCount: skippedExchanges,
     current: anchorValue + sessionNet + exchangeNet,
     entries: entries,
   );

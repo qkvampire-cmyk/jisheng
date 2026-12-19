@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database_helper.dart';
 import '../models/hand_history.dart';
+import '../utils/hand_text.dart';
 
 /// 牌谱（手牌记录）数据中枢 + 准备页「上次设置」记忆
 class HandHistoryProvider extends ChangeNotifier {
@@ -75,6 +76,7 @@ class HandHistoryProvider extends ChangeNotifier {
     map['updated_at'] = now;
     final id = await _db.insertHand(map);
     await _reloadHands();
+    await syncRecordNotes(hand.recordId);
     return id;
   }
 
@@ -85,17 +87,41 @@ class HandHistoryProvider extends ChangeNotifier {
     map['updated_at'] = DateTime.now().millisecondsSinceEpoch;
     await _db.updateHand(map);
     await _reloadHands();
+    await syncRecordNotes(hand.recordId);
   }
 
   Future<void> deleteHand(int id) async {
+    int? recordId;
+    for (final h in _hands) {
+      if (h.id == id) {
+        recordId = h.recordId;
+        break;
+      }
+    }
     await _db.deleteHand(id);
     await _reloadHands();
+    await syncRecordNotes(recordId);
   }
 
   /// 场次保存后回填：把打卡期间记的牌谱挂到该场次
   Future<void> linkSession(int sessionKey, int recordId) async {
     await _db.linkHandsToRecord(sessionKey, recordId);
     await _reloadHands();
+    await syncRecordNotes(recordId);
+  }
+
+  /// 牌谱变化后重生成该场次的「牌谱备注」（文字牌谱，随 Excel 导出）
+  /// 返回是否改动了记录（调用方据此刷新 PokerProvider）
+  Future<bool> syncRecordNotes(int? recordId) async {
+    if (recordId == null) return false;
+    final rec = await _db.getRecordById(recordId);
+    if (rec == null) return false;
+    final hands = _hands.where((h) => h.recordId == recordId).toList();
+    final text = buildHandNotesText(hands);
+    final current = rec.handNotes ?? '';
+    if (current == text) return false;
+    await _db.updateRecord(rec.copyWith(handNotes: text));
+    return true;
   }
 
   Future<void> _reloadHands() async {
