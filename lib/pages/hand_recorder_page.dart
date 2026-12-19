@@ -707,15 +707,19 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
     );
   }
 
-  /// 「余下全弃牌」实际会弃掉的座位：弃到 hero 之前；hero 已弃牌则弃到只剩一人
+  /// 「余下全弃牌」实际会弃掉的座位（与引擎 foldAll 的停止条件一致）：
+  /// 逐个弃牌直到轮到 hero / 只剩一名未弃牌玩家
   List<String> _foldAllSeats(HandState state) {
-    final pending = state.pending;
-    final heroIdx = pending.indexOf(_setup.heroSeat);
-    if (heroIdx >= 0) return pending.sublist(0, heroIdx);
-    final heroAlive = state.alive.contains(_setup.heroSeat);
-    final keep = heroAlive ? pending.length : pending.length - 1;
-    if (keep <= 0) return const [];
-    return pending.sublist(0, keep);
+    final seats = <String>[];
+    var alive = state.alive.length;
+    for (final s in state.pending) {
+      if (s == _setup.heroSeat) break;
+      if (alive <= 1) break;
+      seats.add(s);
+      alive -= 1;
+      if (alive <= 1) break;
+    }
+    return seats;
   }
 
   Widget _buildShortcutRow(HandState state) {
