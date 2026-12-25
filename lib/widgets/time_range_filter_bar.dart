@@ -1,0 +1,107 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../models/time_range.dart';
+import '../providers/poker_provider.dart';
+import '../theme/app_colors.dart';
+import 'trip_picker.dart';
+
+/// 时间范围筛选栏（账单页 / 统计页共用）：范围下拉 + 自定义区间 + 行程多选
+class TimeRangeFilterBar extends StatelessWidget {
+  /// 左侧标签文案（账单页「时间范围：」/ 统计页「统计范围：」）
+  final String label;
+
+  const TimeRangeFilterBar({super.key, required this.label});
+
+  static const List<DropdownMenuItem<String>> _items = [
+    DropdownMenuItem(value: 'all', child: Text('全部数据')),
+    DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
+    DropdownMenuItem(value: 'thisYear', child: Text('今年')),
+    DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
+    DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
+    DropdownMenuItem(value: 'custom', child: Text('自定义')),
+    DropdownMenuItem(value: 'trip', child: Text('按行程')),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final range = context.read<PokerProvider>().timeRange;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: const BoxDecoration(color: AppColors.surfaceTint),
+      child: Row(
+        children: [
+          Text(label, style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                border: Border.all(color: AppColors.barLine),
+                borderRadius: BorderRadius.circular(6),
+                color: Colors.white,
+              ),
+              child: DropdownButton<String>(
+                value: range.type.name,
+                isExpanded: true,
+                isDense: true,
+                underline: const SizedBox.shrink(),
+                items: _items,
+                onChanged: (v) => _onChanged(context, v),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onChanged(BuildContext context, String? v) async {
+    final provider = context.read<PokerProvider>();
+    final range = provider.timeRange;
+    if (v == 'custom') {
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(2020),
+        lastDate: DateTime.now().add(const Duration(days: 1)),
+        initialDateRange: (range.type == TimeRangeType.custom &&
+                range.customStart != null &&
+                range.customEnd != null)
+            ? DateTimeRange(start: range.customStart!, end: range.customEnd!)
+            : null,
+      );
+      if (picked != null && context.mounted) {
+        provider.setTimeRange(
+          TimeRangeSelection(
+            type: TimeRangeType.custom,
+            customStart: picked.start,
+            customEnd: picked.end,
+          ),
+        );
+      }
+      return;
+    }
+    if (v == 'trip') {
+      if (!context.mounted) return;
+      await _pickTrips(context);
+      return;
+    }
+    if (context.mounted && v != null) {
+      final type = TimeRangeType.values.firstWhere((t) => t.name == v);
+      provider.setTimeRange(TimeRangeSelection(type: type));
+    }
+  }
+
+  /// 行程多选弹窗（-1 = 未分组），确认后应用 trip 过滤
+  Future<void> _pickTrips(BuildContext context) async {
+    final provider = context.read<PokerProvider>();
+    final segs = provider.allSegments;
+    if (segs.isEmpty) return;
+    final result =
+        await showTripPickerDialog(context, segs, provider.timeRange.tripIds);
+    if (result != null && context.mounted) {
+      await provider.setTimeRange(
+        TimeRangeSelection(type: TimeRangeType.trip, tripIds: result),
+      );
+    }
+  }
+}

@@ -286,8 +286,17 @@ class ExcelImporter {
     return false;
   }
 
-  /// 扫描前 5 行，找关键词匹配最多的作为表头
-  static List<Data?>? _findHeaderRow(Sheet sheet) {
+  /// 扫描前 5 行，找关键词匹配最多的作为表头（账单表）
+  static List<Data?>? _findHeaderRow(Sheet sheet) =>
+      _findBestHeaderRow(sheet, _columnKeywords);
+
+  /// 扫描前 5 行，找关键词匹配最多的作为表头（兑换表）
+  static List<Data?>? _findExHeaderRow(Sheet sheet) =>
+      _findBestHeaderRow(sheet, _exColumnKeywords);
+
+  /// 表头打分：至少命中 2 个关键词才算有效表头
+  static List<Data?>? _findBestHeaderRow(
+      Sheet sheet, Map<String, List<String>> columnKeywords) {
     int bestScore = 0;
     List<Data?>? bestRow;
     final limit = sheet.rows.length > 5 ? 5 : sheet.rows.length;
@@ -298,13 +307,12 @@ class ExcelImporter {
       for (final cell in row) {
         if (cell == null) continue;
         final text = cell.value?.toString().toLowerCase() ?? '';
-        for (final keywords in _columnKeywords.values) {
+        for (final keywords in columnKeywords.values) {
           if (keywords.any((kw) => text.contains(kw.toLowerCase()))) {
             score++;
           }
         }
       }
-      // 至少匹配 2 个关键词才算有效表头
       if (score > bestScore && score >= 2) {
         bestScore = score;
         bestRow = row;
@@ -313,12 +321,20 @@ class ExcelImporter {
     return bestRow;
   }
 
-  /// 关键词贪心匹配列 → 列索引
-  static Map<String, int> _matchColumns(List<Data?> headerRow) {
-    final Map<String, int> assignment = {};
+  /// 关键词贪心匹配列 → 列索引（账单表）
+  static Map<String, int> _matchColumns(List<Data?> headerRow) =>
+      _assignColumns(headerRow, _columnKeywords);
+
+  /// 关键词贪心匹配列 → 列索引（兑换表）
+  static Map<String, int> _matchExchangeColumns(List<Data?> headerRow) =>
+      _assignColumns(headerRow, _exColumnKeywords);
+
+  static Map<String, int> _assignColumns(
+      List<Data?> headerRow, Map<String, List<String>> columnKeywords) {
+    final assignment = <String, int>{};
     final assignedCols = <int>{};
 
-    for (final key in _columnKeywords.keys) {
+    for (final key in columnKeywords.keys) {
       int bestCol = -1;
       int bestScore = 0;
 
@@ -329,7 +345,7 @@ class ExcelImporter {
         final text = cell.value?.toString().toLowerCase() ?? '';
 
         int score = 0;
-        for (final kw in _columnKeywords[key]!) {
+        for (final kw in columnKeywords[key]!) {
           if (text.contains(kw.toLowerCase())) score++;
         }
 
@@ -540,11 +556,12 @@ class ExcelImporter {
 
   /// 去重 key：时间(到分钟) + 地点 + 金额 + 盲注
   static String _dedupKey(PokerRecord r) {
-    final t = r.recordTime;
-    final timeStr =
-        '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
-    return '$timeStr|${r.location}|${r.amount}|${r.blindLevel}';
+    return '${_minuteStamp(r.recordTime)}|${r.location}|${r.amount}|${r.blindLevel}';
   }
+
+  /// 时间戳到分钟：yyyy-MM-dd HH:mm（去重 key 用）
+  static String _minuteStamp(DateTime t) =>
+      '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
 
   static String _pad(int n) => n.toString().padLeft(2, '0');
 
@@ -652,29 +669,6 @@ class ExcelImporter {
     return _parseDateTime(v.toString());
   }
 
-  /// 找兑换表表头行（用兑换专用关键词打分，至少命中 2 个）
-  static List<Data?>? _findExHeaderRow(Sheet sheet) {
-    final limit = sheet.rows.length > 5 ? 5 : sheet.rows.length;
-    int bestScore = 0;
-    List<Data?>? bestRow;
-    for (int i = 0; i < limit; i++) {
-      final row = sheet.rows[i];
-      int score = 0;
-      for (final cell in row) {
-        if (cell == null) continue;
-        final text = cell.value?.toString().toLowerCase() ?? '';
-        for (final keywords in _exColumnKeywords.values) {
-          if (keywords.any((kw) => text.contains(kw.toLowerCase()))) score++;
-        }
-      }
-      if (score > bestScore && score >= 2) {
-        bestScore = score;
-        bestRow = row;
-      }
-    }
-    return bestRow;
-  }
-
   /// 工作表首行内容（诊断用）
   static String _firstRowText(Sheet sheet) {
     if (sheet.rows.isEmpty) return '（空表）';
@@ -682,35 +676,6 @@ class ExcelImporter {
         .map((c) => c?.value?.toString().trim() ?? '')
         .where((s) => s.isNotEmpty)
         .join(' | ');
-  }
-
-  /// 兑换表头列匹配（与账目表头逻辑一致）
-  static Map<String, int> _matchExchangeColumns(List<Data?> headerRow) {
-    final assignment = <String, int>{};
-    final assignedCols = <int>{};
-    for (final key in _exColumnKeywords.keys) {
-      int bestCol = -1;
-      int bestScore = 0;
-      for (int col = 0; col < headerRow.length; col++) {
-        if (assignedCols.contains(col)) continue;
-        final cell = headerRow[col];
-        if (cell == null) continue;
-        final text = cell.value?.toString().toLowerCase() ?? '';
-        int score = 0;
-        for (final kw in _exColumnKeywords[key]!) {
-          if (text.contains(kw.toLowerCase())) score++;
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          bestCol = col;
-        }
-      }
-      if (bestCol >= 0 && bestScore > 0) {
-        assignment[key] = bestCol;
-        assignedCols.add(bestCol);
-      }
-    }
-    return assignment;
   }
 
   /// 解析兑换单行；时间/港币金额缺失返回 null
@@ -758,9 +723,6 @@ class ExcelImporter {
 
   /// 兑换去重 key：时间(到分钟) + 方向 + 港币金额 + 人民币金额 + 汇率
   static String _exDedupKey(ExchangeRecord r) {
-    final t = r.createTime;
-    final timeStr =
-        '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
-    return '$timeStr|${r.direction.id}|${r.hkdCash}|${r.bankCny}|${r.actualRate}';
+    return '${_minuteStamp(r.createTime)}|${r.direction.id}|${r.hkdCash}|${r.bankCny}|${r.actualRate}';
   }
 }

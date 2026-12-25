@@ -4,14 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/poker_record.dart';
 import '../models/record_segment.dart';
-import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
 import '../providers/table_timer_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
 import 'record_edit_page.dart';
 import 'hand_list_page.dart';
-import '../widgets/trip_picker.dart';
+import '../widgets/time_range_filter_bar.dart';
 
 class RecordListPage extends StatefulWidget {
   const RecordListPage({super.key});
@@ -39,7 +38,7 @@ class _RecordListPageState extends State<RecordListPage> {
 
     return Column(
       children: [
-        _buildFilterBar(context, provider),
+        const TimeRangeFilterBar(label: '时间范围：'),
         const _TableTimerBar(),
         Expanded(
           child: provider.isLoading
@@ -144,19 +143,6 @@ class _RecordListPageState extends State<RecordListPage> {
     _autoScrollTimer = null;
   }
 
-  /// 行程多选弹窗（-1 = 未分组），确认后应用 trip 过滤
-  Future<void> _pickTrips(BuildContext context, List<int>? current) async {
-    final provider = context.read<PokerProvider>();
-    final segs = provider.allSegments;
-    if (segs.isEmpty) return;
-    final result = await showTripPickerDialog(context, segs, current);
-    if (result != null && context.mounted) {
-      await provider.setTimeRange(
-        TimeRangeSelection(type: TimeRangeType.trip, tripIds: result),
-      );
-    }
-  }
-
   Future<void> _confirmDeleteBreak(BuildContext context, PokerProvider provider,
       int lineAnchorId, RecordSegment seg) async {
     final label = seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}';
@@ -180,95 +166,18 @@ class _RecordListPageState extends State<RecordListPage> {
     if (ok == true) await provider.deleteBreak(lineAnchorId);
   }
 
-  Widget _buildFilterBar(BuildContext context, PokerProvider provider) {
-    final range = provider.timeRange;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(color: AppColors.surfaceTint),
-      child: Row(
-        children: [
-          const Text('时间范围：', style: TextStyle(fontSize: 13)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.barLine),
-                borderRadius: BorderRadius.circular(6),
-                color: Colors.white,
-              ),
-              child: DropdownButton<String>(
-                value: range.type.name,
-                isExpanded: true,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('全部数据')),
-                  DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
-                  DropdownMenuItem(value: 'thisYear', child: Text('今年')),
-                  DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
-                  DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
-                  DropdownMenuItem(value: 'custom', child: Text('自定义')),
-                  DropdownMenuItem(value: 'trip', child: Text('按行程')),
-                ],
-                onChanged: (v) async {
-                  if (v == 'custom') {
-                    final picked = await showDateRangePicker(
-                      context: context,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                      initialDateRange: (range.type == TimeRangeType.custom &&
-                              range.customStart != null &&
-                              range.customEnd != null)
-                          ? DateTimeRange(
-                              start: range.customStart!, end: range.customEnd!)
-                          : null,
-                    );
-                    if (picked != null && context.mounted) {
-                      context.read<PokerProvider>().setTimeRange(
-                            TimeRangeSelection(
-                              type: TimeRangeType.custom,
-                              customStart: picked.start,
-                              customEnd: picked.end,
-                            ),
-                          );
-                    }
-                    return;
-                  }
-                  if (v == 'trip') {
-                    if (context.mounted) {
-                      await _pickTrips(context, range.tripIds);
-                    }
-                    return;
-                  }
-                  if (context.mounted && v != null) {
-                    final type =
-                        TimeRangeType.values.firstWhere((t) => t.name == v);
-                    context.read<PokerProvider>().setTimeRange(
-                          TimeRangeSelection(type: type),
-                        );
-                  }
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEmptyState() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.receipt_long_outlined,
+          const Icon(Icons.receipt_long_outlined,
               size: 64, color: AppColors.emptyIcon),
           const SizedBox(height: 16),
-          Text('暂无记账记录',
+          const Text('暂无记账记录',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
           const SizedBox(height: 8),
-          Text('点击右下角 + 号添加第一条记录',
+          const Text('点击右下角 + 号添加第一条记录',
               style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
         ],
       ),
