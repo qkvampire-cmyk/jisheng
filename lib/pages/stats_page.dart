@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/poker_record.dart';
-import '../models/time_range.dart';
 import '../providers/poker_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
-import '../widgets/trip_picker.dart';
+import '../widgets/time_range_filter_bar.dart';
 import 'record_edit_page.dart';
 
 class StatsPage extends StatelessWidget {
@@ -20,7 +19,7 @@ class StatsPage extends StatelessWidget {
     return Column(
       children: [
         // 时间筛选栏
-        _buildFilterBar(context, provider),
+        TimeRangeFilterBar(label: '统计范围：', provider: provider),
         // 统计内容
         Expanded(
           child: filteredRecords.isEmpty
@@ -57,90 +56,6 @@ class StatsPage extends StatelessWidget {
                 ),
         ),
       ],
-    );
-  }
-
-  Widget _buildFilterBar(BuildContext context, PokerProvider provider) {
-    final range = provider.timeRange;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(color: AppColors.surfaceTint),
-      child: Row(
-        children: [
-          const Text('统计范围：', style: TextStyle(fontSize: 13)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              decoration: BoxDecoration(
-                border: Border.all(color: AppColors.barLine),
-                borderRadius: BorderRadius.circular(6),
-                color: Colors.white,
-              ),
-              child: DropdownButton<String>(
-                value: range.type.name,
-                isExpanded: true,
-                isDense: true,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('全部数据')),
-                  DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
-                  DropdownMenuItem(value: 'thisYear', child: Text('今年')),
-                  DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
-                  DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
-                  DropdownMenuItem(value: 'custom', child: Text('自定义')),
-                  DropdownMenuItem(value: 'trip', child: Text('按行程')),
-                ],
-                onChanged: (v) async {
-                  if (v == 'custom') {
-                    final picked = await showDateRangePicker(
-                      context: context,
-                      firstDate: DateTime(2020),
-                      lastDate: DateTime.now().add(const Duration(days: 1)),
-                      initialDateRange: (range.type == TimeRangeType.custom &&
-                              range.customStart != null &&
-                              range.customEnd != null)
-                          ? DateTimeRange(
-                              start: range.customStart!,
-                              end: range.customEnd!)
-                          : null,
-                    );
-                    if (picked != null && context.mounted) {
-                      context.read<PokerProvider>().setTimeRange(
-                            TimeRangeSelection(
-                              type: TimeRangeType.custom,
-                              customStart: picked.start,
-                              customEnd: picked.end,
-                            ),
-                          );
-                    }
-                    return;
-                  }
-                  if (v == 'trip') {
-                    if (!context.mounted) return;
-                    final segs = provider.allSegments;
-                    if (segs.isEmpty) return;
-                    final result = await showTripPickerDialog(
-                        context, segs, range.tripIds);
-                    if (result != null && context.mounted) {
-                      await provider.setTimeRange(TimeRangeSelection(
-                          type: TimeRangeType.trip, tripIds: result));
-                    }
-                    return;
-                  }
-                  if (context.mounted && v != null) {
-                    final type =
-                        TimeRangeType.values.firstWhere((t) => t.name == v);
-                    context
-                        .read<PokerProvider>()
-                        .setTimeRange(TimeRangeSelection(type: type));
-                  }
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

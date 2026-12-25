@@ -76,9 +76,9 @@ class ExcelImporter {
       for (final entry in _orderedSheets(excel)) {
         final s = entry.value;
         if (s.rows.isEmpty) continue;
-        final h = _findHeaderRow(s);
+        final h = _findHeaderRow(s, _columnKeywords);
         if (h == null) continue;
-        final cm = _matchColumns(h);
+        final cm = _matchColumns(h, _columnKeywords);
         if (!_requiredColumns.every(cm.containsKey)) continue;
         sheet = s;
         headerRow = h;
@@ -89,7 +89,7 @@ class ExcelImporter {
         for (final entry in _orderedSheets(excel)) {
           final s = entry.value;
           if (s.rows.isEmpty) continue;
-          final h = _findHeaderRow(s);
+          final h = _findHeaderRow(s, _columnKeywords);
           if (h == null) continue;
           sheet = s;
           headerRow = h;
@@ -98,13 +98,13 @@ class ExcelImporter {
       }
       if (sheet == null) {
         final anyNonEmpty = excel.sheets.values.any((s) => s.rows.isNotEmpty);
-        return _error((anyNonEmpty
-                ? '无法识别表头行。\n请确保表格第一行包含「时间」「金额」「盲注」等列名'
-                : '工作表为空：这个文件里没有可读取的数据') +
-            '\n\n文件里的工作表：${_describeSheets(excel)}');
+        final msg = anyNonEmpty
+            ? '无法识别表头行。\n请确保表格第一行包含「时间」「金额」「盲注」等列名'
+            : '工作表为空：这个文件里没有可读取的数据';
+        return _error('$msg\n\n文件里的工作表：${_describeSheets(excel)}');
       }
 
-      final columnMap = _matchColumns(headerRow!);
+      final columnMap = _matchColumns(headerRow!, _columnKeywords);
 
       // 检查必填列
       final missingRequired =
@@ -139,14 +139,14 @@ class ExcelImporter {
         exchangeInfo = '兑换表：文件里没找到\n现有工作表：${_describeSheets(excel)}';
       } else {
         final exSheet = exEntry.value;
-        final exHeader = _findExHeaderRow(exSheet);
+        final exHeader = _findHeaderRow(exSheet, _exColumnKeywords);
         if (exHeader == null) {
           exchangeInfo =
               '兑换表「${exEntry.key}」：未识别到表头\n首行内容：${_firstRowText(exSheet)}';
         } else {
           final existingExKeys =
               existingExchangeRecords.map((r) => _exDedupKey(r)).toSet();
-          final exColMap = _matchExchangeColumns(exHeader);
+          final exColMap = _matchColumns(exHeader, _exColumnKeywords);
           final exHeaderIndex = exSheet.rows.indexOf(exHeader);
           var parsed = 0;
           for (int i = exHeaderIndex + 1; i < exSheet.rows.length; i++) {
@@ -287,7 +287,8 @@ class ExcelImporter {
   }
 
   /// 扫描前 5 行，找关键词匹配最多的作为表头
-  static List<Data?>? _findHeaderRow(Sheet sheet) {
+  static List<Data?>? _findHeaderRow(
+      Sheet sheet, Map<String, List<String>> keywords) {
     int bestScore = 0;
     List<Data?>? bestRow;
     final limit = sheet.rows.length > 5 ? 5 : sheet.rows.length;
@@ -298,8 +299,8 @@ class ExcelImporter {
       for (final cell in row) {
         if (cell == null) continue;
         final text = cell.value?.toString().toLowerCase() ?? '';
-        for (final keywords in _columnKeywords.values) {
-          if (keywords.any((kw) => text.contains(kw.toLowerCase()))) {
+        for (final kws in keywords.values) {
+          if (kws.any((kw) => text.contains(kw.toLowerCase()))) {
             score++;
           }
         }
@@ -314,11 +315,12 @@ class ExcelImporter {
   }
 
   /// 关键词贪心匹配列 → 列索引
-  static Map<String, int> _matchColumns(List<Data?> headerRow) {
+  static Map<String, int> _matchColumns(
+      List<Data?> headerRow, Map<String, List<String>> keywords) {
     final Map<String, int> assignment = {};
     final assignedCols = <int>{};
 
-    for (final key in _columnKeywords.keys) {
+    for (final key in keywords.keys) {
       int bestCol = -1;
       int bestScore = 0;
 
@@ -329,7 +331,7 @@ class ExcelImporter {
         final text = cell.value?.toString().toLowerCase() ?? '';
 
         int score = 0;
-        for (final kw in _columnKeywords[key]!) {
+        for (final kw in keywords[key]!) {
           if (text.contains(kw.toLowerCase())) score++;
         }
 
@@ -652,29 +654,6 @@ class ExcelImporter {
     return _parseDateTime(v.toString());
   }
 
-  /// 找兑换表表头行（用兑换专用关键词打分，至少命中 2 个）
-  static List<Data?>? _findExHeaderRow(Sheet sheet) {
-    final limit = sheet.rows.length > 5 ? 5 : sheet.rows.length;
-    int bestScore = 0;
-    List<Data?>? bestRow;
-    for (int i = 0; i < limit; i++) {
-      final row = sheet.rows[i];
-      int score = 0;
-      for (final cell in row) {
-        if (cell == null) continue;
-        final text = cell.value?.toString().toLowerCase() ?? '';
-        for (final keywords in _exColumnKeywords.values) {
-          if (keywords.any((kw) => text.contains(kw.toLowerCase()))) score++;
-        }
-      }
-      if (score > bestScore && score >= 2) {
-        bestScore = score;
-        bestRow = row;
-      }
-    }
-    return bestRow;
-  }
-
   /// 工作表首行内容（诊断用）
   static String _firstRowText(Sheet sheet) {
     if (sheet.rows.isEmpty) return '（空表）';
@@ -682,35 +661,6 @@ class ExcelImporter {
         .map((c) => c?.value?.toString().trim() ?? '')
         .where((s) => s.isNotEmpty)
         .join(' | ');
-  }
-
-  /// 兑换表头列匹配（与账目表头逻辑一致）
-  static Map<String, int> _matchExchangeColumns(List<Data?> headerRow) {
-    final assignment = <String, int>{};
-    final assignedCols = <int>{};
-    for (final key in _exColumnKeywords.keys) {
-      int bestCol = -1;
-      int bestScore = 0;
-      for (int col = 0; col < headerRow.length; col++) {
-        if (assignedCols.contains(col)) continue;
-        final cell = headerRow[col];
-        if (cell == null) continue;
-        final text = cell.value?.toString().toLowerCase() ?? '';
-        int score = 0;
-        for (final kw in _exColumnKeywords[key]!) {
-          if (text.contains(kw.toLowerCase())) score++;
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          bestCol = col;
-        }
-      }
-      if (bestCol >= 0 && bestScore > 0) {
-        assignment[key] = bestCol;
-        assignedCols.add(bestCol);
-      }
-    }
-    return assignment;
   }
 
   /// 解析兑换单行；时间/港币金额缺失返回 null

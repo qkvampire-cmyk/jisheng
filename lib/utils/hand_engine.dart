@@ -631,15 +631,6 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
         record(eventIndex, seat, 'call', amt);
         break;
       case 'bet':
-        contrib[seat] = contrib[seat]! + amount;
-        streetContrib[seat] = streetContrib[seat]! + amount;
-        pot += amount;
-        currentMax = streetContrib[seat]!;
-        acted = {seat};
-        hasAggressive = true;
-        lastAggressor = seat;
-        record(eventIndex, seat, 'bet', amount);
-        break;
       case 'raise':
         contrib[seat] = contrib[seat]! + amount;
         streetContrib[seat] = streetContrib[seat]! + amount;
@@ -648,7 +639,8 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
         acted = {seat};
         hasAggressive = true;
         lastAggressor = seat;
-        record(eventIndex, seat, 'raise', streetContrib[seat]!);
+        record(eventIndex, seat, action,
+            action == 'raise' ? streetContrib[seat]! : amount);
         break;
       case 'allin':
         var amt = amount;

@@ -320,12 +320,12 @@ class _ExchangeListPageState extends State<ExchangeListPage> {
     );
   }
 
-  /// 千分位格式化
-  String _fmt(double value, {int decimals = 0}) {
-    final fmt =
-        NumberFormat(decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}');
-    return fmt.format(value);
-  }
+}
+
+/// 千分位格式化
+String _fmt(double value, {int decimals = 0}) {
+  final fmt = NumberFormat(decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}');
+  return fmt.format(value);
 }
 
 // ========== 单条记录卡片 ==========
@@ -340,12 +340,6 @@ class _ExchangeCard extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
   });
-
-  String _fmt(double value, {int decimals = 0}) {
-    final fmtr =
-        NumberFormat(decimals == 0 ? '#,##0' : '#,##0.${'0' * decimals}');
-    return fmtr.format(value);
-  }
 
   /// 方向小标签（浅灰，不抢金额）
   Widget _directionTag(ExchangeDirection d) {
