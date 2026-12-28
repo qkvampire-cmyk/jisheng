@@ -13,6 +13,7 @@ import '../theme/app_colors.dart';
 import 'bankroll_detail_page.dart';
 import 'exchange_list_page.dart';
 import 'hand_list_page.dart';
+import 'preflop_range_page.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -81,7 +82,8 @@ class _SettingsPageState extends State<SettingsPage> {
     ];
     String? rateStr;
     for (final f in futures) {
-      final r = await f.timeout(const Duration(seconds: 8), onTimeout: () => null);
+      final r =
+          await f.timeout(const Duration(seconds: 8), onTimeout: () => null);
       if (r != null) {
         rateStr = r;
         break;
@@ -551,6 +553,31 @@ class _SettingsPageState extends State<SettingsPage> {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const HandListPage(title: '牌谱记录'),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 翻前范围计算器（工具类入口，放设置页）
+        Card(
+          elevation: 1,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: const Icon(Icons.grid_on_outlined, color: AppColors.seed),
+            title: const Text('翻前范围计算器'),
+            subtitle: const Text(
+              '13×13 手牌矩阵 · 位置开池表 · A/B 权益',
+              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const PreflopRangePage(),
                 ),
               );
             },
