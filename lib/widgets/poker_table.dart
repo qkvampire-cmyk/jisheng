@@ -39,11 +39,15 @@ class PokerTable extends StatelessWidget {
           final h = height;
           final double cx = w / 2;
           final double cy = h / 2;
-          final double rx = (w / 2 - seatWidth / 2 - 2).clamp(20.0, w).toDouble();
-          final double ry = (h / 2 - seatHeight / 2 - 2).clamp(20.0, h).toDouble();
+          final double rx =
+              (w / 2 - seatWidth / 2 - 2).clamp(20.0, w).toDouble();
+          final double ry =
+              (h / 2 - seatHeight / 2 - 2).clamp(20.0, h).toDouble();
 
-          final double ovalW = (w - seatWidth * 1.35).clamp(120.0, w).toDouble();
-          final double ovalH = (h - seatHeight * 0.9).clamp(100.0, h).toDouble();
+          final double ovalW =
+              (w - seatWidth * 1.35).clamp(120.0, w).toDouble();
+          final double ovalH =
+              (h - seatHeight * 0.9).clamp(100.0, h).toDouble();
 
           final seats = <Widget>[];
           for (final seat in kPositions) {
@@ -113,8 +117,12 @@ class PokerTable extends StatelessWidget {
               // 庄位 D 牌子（3D 圆片，摆在庄位座位内侧）
               if (showDealerButton)
                 Positioned(
-                  left: (cx - seatWidth * 0.62 - 9).clamp(0.0, math.max(0.0, w - 18)).toDouble(),
-                  top: (cy + ry - seatHeight * 0.55 - 9).clamp(0.0, math.max(0.0, h - 18)).toDouble(),
+                  left: (cx - seatWidth * 0.62 - 9)
+                      .clamp(0.0, math.max(0.0, w - 18))
+                      .toDouble(),
+                  top: (cy + ry - seatHeight * 0.55 - 9)
+                      .clamp(0.0, math.max(0.0, h - 18))
+                      .toDouble(),
                   child: const _DealerButton(),
                 ),
               ...seats,

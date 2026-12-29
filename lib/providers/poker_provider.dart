@@ -3,7 +3,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/database_helper.dart';
 import '../models/poker_record.dart';
 import '../models/record_segment.dart';
+import '../models/slice_stat.dart';
 import '../models/time_range.dart';
+import '../utils/volatility_calculator.dart' show bbValueOf;
 
 class PokerProvider extends ChangeNotifier {
   final DatabaseHelper _db = DatabaseHelper.instance;
@@ -251,11 +253,8 @@ class PokerProvider extends ChangeNotifier {
     // 按列表下标切分（列表已按时间降序），避免同分钟记录用时间比较切错
     final pos = seg.records.indexWhere((r) => r.id == anchor.id);
     if (pos < 0) return;
-    final ids = seg.records
-        .sublist(pos + 1)
-        .map((r) => r.id)
-        .whereType<int>()
-        .toList();
+    final ids =
+        seg.records.sublist(pos + 1).map((r) => r.id).whereType<int>().toList();
     if (ids.isEmpty) return;
     final newTripId = await _db.maxTripId() + 1;
     await _db.assignTrip(ids, newTripId);
@@ -274,6 +273,8 @@ class PokerProvider extends ChangeNotifier {
     if (ungrouped.isNotEmpty) {
       final newTripId = await _db.maxTripId() + 1;
       await _db.assignTrip(ungrouped, newTripId);
+      // 当前行程（trip_id=0）的开销一起封存进新行程
+      await _db.reassignTripExpenses(0, newTripId);
     }
     _tripEnded = true;
     final prefs = await SharedPreferences.getInstance();
@@ -338,6 +339,10 @@ class PokerProvider extends ChangeNotifier {
     final b = segs[bIdx];
     final ids = b.records.map((r) => r.id).whereType<int>().toList();
     if (ids.isNotEmpty) await _db.assignTrip(ids, a.tripId);
+    // 下方行程被并入上方：它的开销一起改挂（a.tripId 为 null 时归「当前行程」0）
+    if (b.tripId != null) {
+      await _db.reassignTripExpenses(b.tripId!, a.tripId ?? 0);
+    }
     await loadRecords();
   }
 
@@ -463,6 +468,84 @@ class PokerProvider extends ChangeNotifier {
     return result;
   }
 
+  // ========== 统计切片（v2.6.4：按场地/级别/星期/月份聚合）==========
+
+  /// 通用聚合：keyOf 决定分组维度
+  List<SliceStat> _sliceStats(
+      List<PokerRecord> list, String Function(PokerRecord) keyOf) {
+    final acc = <String, _SliceAcc>{};
+    for (final r in list) {
+      final k = keyOf(r);
+      final a = acc.putIfAbsent(k, () => _SliceAcc());
+      final hkd = r.getAmountIn('HKD', _exchangeRate);
+      a.sessions++;
+      a.hours += r.duration;
+      a.hkd += hkd;
+      // BB/h 只统计盲注可解析且时长>0 的场次（混合盲注按各自大盲折算）
+      final bb = bbValueOf(r.blindLevel);
+      if (bb != null && r.duration > 0) {
+        a.bbTotal += hkd / bb;
+        a.bbHours += r.duration;
+      }
+    }
+    return acc.entries
+        .map((e) => SliceStat(
+              label: e.key,
+              sessions: e.value.sessions,
+              hours: e.value.hours,
+              hkd: e.value.hkd,
+              bbTotal: e.value.bbTotal,
+              bbHours: e.value.bbHours,
+            ))
+        .toList();
+  }
+
+  /// 按场地（按盈亏从高到低）
+  List<SliceStat> statsByLocation(List<PokerRecord> list) {
+    final stats = _sliceStats(list, (r) => r.location);
+    stats.sort((a, b) => b.hkd.compareTo(a.hkd));
+    return stats;
+  }
+
+  /// 按盲注级别（按场次从多到少，场次相同按 BB/h 降序）
+  List<SliceStat> statsByBlind(List<PokerRecord> list) {
+    final stats = _sliceStats(
+        list, (r) => r.blindLevel.trim().isEmpty ? '-' : r.blindLevel.trim());
+    stats.sort((a, b) {
+      final c = b.sessions.compareTo(a.sessions);
+      if (c != 0) return c;
+      return b.bbPerHour.compareTo(a.bbPerHour);
+    });
+    return stats;
+  }
+
+  /// 按星期几（1=周一 … 7=周日，只返回有数据的行，顺序 周一到周日）
+  List<SliceStat> statsByWeekday(List<PokerRecord> list) {
+    const labels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    final stats = _sliceStats(list, (r) => labels[r.recordTime.weekday - 1]);
+    const order = {
+      '周一': 1,
+      '周二': 2,
+      '周三': 3,
+      '周四': 4,
+      '周五': 5,
+      '周六': 6,
+      '周日': 7
+    };
+    stats.sort((a, b) => (order[a.label] ?? 9).compareTo(order[b.label] ?? 9));
+    return stats;
+  }
+
+  /// 按月（yyyy-MM，时间升序；调用方自行累加“累计”）
+  List<SliceStat> statsByMonth(List<PokerRecord> list) {
+    final stats = _sliceStats(
+        list,
+        (r) =>
+            '${r.recordTime.year}-${r.recordTime.month.toString().padLeft(2, '0')}');
+    stats.sort((a, b) => a.label.compareTo(b.label));
+    return stats;
+  }
+
   /// 获取所有可用的月份列表（倒序）
   List<DateTime> getAvailableMonths() {
     final Set<String> months = {};
@@ -475,4 +558,13 @@ class PokerProvider extends ChangeNotifier {
       return DateTime(int.parse(parts[0]), int.parse(parts[1]));
     }).toList();
   }
+}
+
+/// 切片聚合累加器（可变）
+class _SliceAcc {
+  int sessions = 0;
+  double hours = 0;
+  double hkd = 0;
+  double bbTotal = 0;
+  double bbHours = 0;
 }

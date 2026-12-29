@@ -1,5 +1,6 @@
 import '../models/exchange_record.dart';
 import '../models/poker_record.dart';
+import '../l10n/i18n.dart';
 
 /// 单条 BR 变动（明细页流水）
 class BankrollEntry {
@@ -101,7 +102,7 @@ BankrollSnapshot computeBankroll({
     sessionCount++;
     entries.add(BankrollEntry(
       time: r.recordTime,
-      title: '场次 · ${r.location}',
+      title: tr('场次 · {loc}', {'loc': r.location}),
       delta: hkd,
       kind: 'session',
     ));
@@ -118,7 +119,7 @@ BankrollSnapshot computeBankroll({
     exchangeCount++;
     entries.add(BankrollEntry(
       time: e.createTime,
-      title: isIn ? '购汇 · 人民币→港币' : '结汇 · 港币→人民币',
+      title: isIn ? tr('购汇 · 人民币→港币') : tr('结汇 · 港币→人民币'),
       delta: delta,
       kind: isIn ? 'exchangeIn' : 'exchangeOut',
     ));

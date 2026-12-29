@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/exchange_record.dart';
 import '../models/poker_record.dart';
+import '../models/travel_expense.dart';
 
 class ExcelExporter {
   static Future<String> exportRecords(
@@ -13,6 +14,7 @@ class ExcelExporter {
     List<ExchangeRecord> exchangeRecords = const [],
     double? bankrollAnchorValue,
     DateTime? bankrollAnchorTime,
+    List<TravelExpense> travelExpenses = const [],
   }) async {
     final excel = Excel.createExcel();
     final sheet = excel['PokerRecords'];
@@ -83,15 +85,7 @@ class ExcelExporter {
 
     // 港币兑换记录 sheet
     final exSheet = excel['兑换记录'];
-    const exHeaders = [
-      '操作时间',
-      '方向',
-      '港币金额',
-      '人民币金额',
-      '实际汇率',
-      '手续费',
-      '备注'
-    ];
+    const exHeaders = ['操作时间', '方向', '港币金额', '人民币金额', '实际汇率', '手续费', '备注'];
     exSheet.appendRow(exHeaders.map((h) => TextCellValue(h)).toList());
     for (final r in exchangeRecords) {
       exSheet.appendRow([
@@ -118,6 +112,35 @@ class ExcelExporter {
         TextCellValue('基准时间'),
         TextCellValue(
             DateFormat('yyyy-MM-dd HH:mm').format(bankrollAnchorTime)),
+      ]);
+    }
+
+    // 行程开销 sheet（v8）：独立模块（机票/高铁/酒店/餐饮…）
+    // 行程列沿用账单表的编号规则：'行程N' / '未分组'（当前行程）/ ''（不关联）
+    final expSheet = excel['行程开销'];
+    expSheet.appendRow([
+      TextCellValue('日期'),
+      TextCellValue('类别'),
+      TextCellValue('金额'),
+      TextCellValue('币种'),
+      TextCellValue('行程'),
+      TextCellValue('备注'),
+    ]);
+    for (final e in travelExpenses) {
+      String tripLabel = '';
+      if (e.tripId == 0) {
+        tripLabel = '未分组';
+      } else if (e.tripId != null) {
+        final no = tripNos[e.tripId];
+        tripLabel = no != null ? '行程$no' : '';
+      }
+      expSheet.appendRow([
+        TextCellValue(DateFormat('yyyy-MM-dd').format(e.spentAt)),
+        TextCellValue(e.category),
+        DoubleCellValue(e.amount),
+        TextCellValue(e.currency),
+        TextCellValue(tripLabel),
+        TextCellValue(e.remark ?? ''),
       ]);
     }
 

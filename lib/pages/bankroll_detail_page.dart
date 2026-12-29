@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../l10n/i18n.dart';
 import 'package:provider/provider.dart';
 import '../providers/bankroll_provider.dart';
 import '../providers/exchange_provider.dart';
@@ -26,7 +27,7 @@ class BankrollDetailPage extends StatelessWidget {
     );
 
     return Scaffold(
-      appBar: const AppAppBar(title: '资金 BR'),
+      appBar: AppAppBar(title: tr('资金 BR')),
       body: !br.isLoaded
           ? const Center(child: CircularProgressIndicator())
           : snap.isSet
@@ -53,13 +54,13 @@ class BankrollDetailPage extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () => _showAnchorDialog(context, snap),
             icon: const Icon(Icons.tune, size: 18),
-            label: const Text('重设 BR'),
+            label: Text(tr('重设 BR')),
           ),
         ),
         const SizedBox(height: 8),
-        const Center(
+        Center(
           child: Text(
-            'BR = 基准 + 之后场次盈亏 + 之后港币存取，删改记录自动重算',
+            tr('BR = 基准 + 之后场次盈亏 + 之后港币存取，删改记录自动重算'),
             style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           ),
         ),
@@ -67,7 +68,10 @@ class BankrollDetailPage extends StatelessWidget {
           const SizedBox(height: 4),
           Center(
             child: Text(
-              '基准之前还有 ${snap.skippedSessionCount} 场 / ${snap.skippedExchangeCount} 笔兑换未计入（基准值本身已包含）',
+              tr('基准之前还有 {n} 场 / {e} 笔兑换未计入（基准值本身已包含）', {
+                'n': snap.skippedSessionCount,
+                'e': snap.skippedExchangeCount
+              }),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
             ),
@@ -81,8 +85,7 @@ class BankrollDetailPage extends StatelessWidget {
   Widget _buildHeroCard(BankrollSnapshot snap) {
     final delta = snap.current - snap.anchorValue;
     final deltaColor = delta >= 0 ? AppColors.win : AppColors.loss;
-    final anchorStr =
-        DateFormat('yyyy-MM-dd HH:mm').format(snap.anchorTime!);
+    final anchorStr = DateFormat('yyyy-MM-dd HH:mm').format(snap.anchorTime!);
 
     return Card(
       elevation: 1,
@@ -101,10 +104,10 @@ class BankrollDetailPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '资金 BR (HKD)',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary),
+                Text(
+                  tr('资金 BR (HKD)'),
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -119,7 +122,7 @@ class BankrollDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '${_signed(delta)} 较基准',
+                  tr('{v} 较基准', {'v': _signed(delta)}),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -134,7 +137,11 @@ class BankrollDetailPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '基准 $anchorStr 设定 · 之后 ${snap.sessionCount} 场 / ${snap.exchangeCount} 笔存取',
+                  tr('基准 {a} 设定 · 之后 {n} 场 / {e} 笔存取', {
+                    'a': anchorStr,
+                    'n': snap.sessionCount,
+                    'e': snap.exchangeCount
+                  }),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -156,24 +163,24 @@ class BankrollDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'BR 构成',
+            Text(
+              tr('BR 构成'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
-            _row('基准 BR', snap.anchorValue.toStringAsFixed(0)),
+            _row(tr('基准 BR'), snap.anchorValue.toStringAsFixed(0)),
             const SizedBox(height: 8),
-            _row('场次盈亏（${snap.sessionCount} 场）',
+            _row(tr('场次盈亏（{n} 场）', {'n': snap.sessionCount}),
                 _signed(snap.sessionNet),
                 color: snap.sessionNet >= 0 ? AppColors.win : AppColors.loss),
             const SizedBox(height: 8),
-            _row('港币存取（${snap.exchangeCount} 笔）',
+            _row(tr('港币存取（{n} 笔）', {'n': snap.exchangeCount}),
                 _signed(snap.exchangeNet),
                 color: snap.exchangeNet >= 0 ? AppColors.win : AppColors.loss),
             const SizedBox(height: 10),
             Divider(height: 1, color: AppColors.hairline),
             const SizedBox(height: 10),
-            _row('当前 BR', snap.current.toStringAsFixed(0), bold: true),
+            _row(tr('当前 BR'), snap.current.toStringAsFixed(0), bold: true),
           ],
         ),
       ),
@@ -216,21 +223,19 @@ class BankrollDetailPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '变动明细',
+            Text(
+              tr('变动明细'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             if (snap.entries.isEmpty)
               Text(
-                '基准之后还没有场次或存取记录',
-                style:
-                    TextStyle(fontSize: 13, color: AppColors.textMuted),
+                tr('基准之后还没有场次或存取记录'),
+                style: TextStyle(fontSize: 13, color: AppColors.textMuted),
               )
             else
               for (var i = 0; i < snap.entries.length; i++) ...[
-                if (i > 0)
-                  Divider(height: 18, color: AppColors.hairline),
+                if (i > 0) Divider(height: 18, color: AppColors.hairline),
                 _entryRow(snap.entries[i]),
               ],
           ],
@@ -284,11 +289,11 @@ class BankrollDetailPage extends StatelessWidget {
             const Icon(Icons.account_balance_wallet_outlined,
                 size: 64, color: AppColors.emptyIcon),
             const SizedBox(height: 16),
-            const Text('还没有设置资金 BR',
+            Text(tr('还没有设置资金 BR'),
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
             const SizedBox(height: 8),
-            const Text(
-              '输入你当前的港币 BR，之后每次记账、存取港币都会自动跟着变',
+            Text(
+              tr('输入你当前的港币 BR，之后每次记账、存取港币都会自动跟着变'),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
@@ -298,7 +303,7 @@ class BankrollDetailPage extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: () =>
                     _showAnchorDialog(context, BankrollSnapshot.empty),
-                child: const Text('设置 BR'),
+                child: Text(tr('设置 BR')),
               ),
             ),
           ],
@@ -322,8 +327,10 @@ class BankrollDetailPage extends StatelessWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              '资金 BR 已${snap.isSet ? '重设' : '设置'}为 ${value.toStringAsFixed(0)} HKD'),
+          content: Text(tr('资金 BR 已{r}为 {v} HKD', {
+            'r': snap.isSet ? tr('重设') : tr('设置'),
+            'v': value.toStringAsFixed(0),
+          })),
         ),
       );
     }
@@ -365,7 +372,7 @@ class _AnchorDialogState extends State<_AnchorDialog> {
     final raw = _controller.text.trim().replaceAll(',', '');
     final v = double.tryParse(raw);
     if (v == null || !v.isFinite) {
-      setState(() => _error = '请输入有效的数字');
+      setState(() => _error = tr('请输入有效的数字'));
       return;
     }
     Navigator.pop(context, v);
@@ -374,7 +381,7 @@ class _AnchorDialogState extends State<_AnchorDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.isReset ? '重设资金 BR' : '设置资金 BR'),
+      title: Text(widget.isReset ? tr('重设资金 BR') : tr('设置资金 BR')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -382,11 +389,11 @@ class _AnchorDialogState extends State<_AnchorDialog> {
           TextField(
             controller: _controller,
             autofocus: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true, signed: true),
+            keyboardType: const TextInputType.numberWithOptions(
+                decimal: true, signed: true),
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              hintText: '输入当前港币资金',
+              hintText: tr('输入当前港币资金'),
               suffixText: 'HKD',
               errorText: _error,
             ),
@@ -394,8 +401,8 @@ class _AnchorDialogState extends State<_AnchorDialog> {
           const SizedBox(height: 10),
           Text(
             widget.isReset
-                ? '重设后以新数值为基准、从现在起重新累计，之前的记录不再计入。'
-                : '之后每次记账、删改场次、存取港币，BR 都会自动跟着变化。',
+                ? tr('重设后以新数值为基准、从现在起重新累计，之前的记录不再计入。')
+                : tr('之后每次记账、删改场次、存取港币，BR 都会自动跟着变化。'),
             style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
         ],
@@ -403,11 +410,11 @@ class _AnchorDialogState extends State<_AnchorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
         TextButton(
           onPressed: _submit,
-          child: const Text('保存'),
+          child: Text(tr('保存')),
         ),
       ],
     );

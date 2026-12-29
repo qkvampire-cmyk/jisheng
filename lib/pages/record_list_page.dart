@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../l10n/i18n.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/poker_record.dart';
@@ -38,7 +39,7 @@ class _RecordListPageState extends State<RecordListPage> {
 
     return Column(
       children: [
-        TimeRangeFilterBar(label: '时间范围：', provider: provider),
+        TimeRangeFilterBar(label: tr('时间范围：'), provider: provider),
         const _TableTimerBar(),
         Expanded(
           child: provider.isLoading
@@ -145,20 +146,20 @@ class _RecordListPageState extends State<RecordListPage> {
 
   Future<void> _confirmDeleteBreak(BuildContext context, PokerProvider provider,
       int lineAnchorId, RecordSegment seg) async {
-    final label = seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}';
+    final label = seg.isUngrouped ? tr('未分组') : tr('行程 {n}', {'n': seg.tripNo});
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除分界？'),
-        content: Text('删除后，下方相邻记录段将并入「$label」，合并为一个行程'),
+        title: Text(tr('删除分界？')),
+        content: Text(tr('删除后，下方相邻记录段将并入「{label}」，合并为一个行程', {'label': label})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('合并'),
+            child: Text(tr('合并')),
           ),
         ],
       ),
@@ -174,18 +175,18 @@ class _RecordListPageState extends State<RecordListPage> {
           Icon(Icons.receipt_long_outlined,
               size: 64, color: AppColors.emptyIcon),
           const SizedBox(height: 16),
-          Text('暂无记账记录',
+          Text(tr('暂无记账记录'),
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
           const SizedBox(height: 8),
-          Text('点击右下角 + 号添加第一条记录',
+          Text(tr('点击右下角 + 号添加第一条记录'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
         ],
       ),
     );
   }
 
-  Widget _buildBottomSummary(PokerProvider provider, List<PokerRecord> records,
-      bool hidden) {
+  Widget _buildBottomSummary(
+      PokerProvider provider, List<PokerRecord> records, bool hidden) {
     final sessions = provider.totalSessions(records);
     final netHKD = provider.totalNetProfitHKD(records);
     final netCNY = provider.totalNetProfitCNY(records);
@@ -208,7 +209,7 @@ class _RecordListPageState extends State<RecordListPage> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('本区间 $sessions 场',
+              child: Text(tr('本区间 {sessions} 场', {'sessions': sessions}),
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.w500)),
             ),
@@ -447,7 +448,7 @@ class _TripEndedBar extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              '行程已结束 · 新记录将开启新行程',
+              tr('行程已结束 · 新记录将开启新行程'),
               style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
@@ -517,7 +518,7 @@ class _BreakBar extends StatelessWidget {
 
   Widget _buildContent({bool floating = false, bool hidden = false}) {
     final seg = segment;
-    final label = seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}';
+    final label = seg.isUngrouped ? tr('未分组') : tr('行程 {n}', {'n': seg.tripNo});
     final dateRange =
         '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)}';
     final net = seg.netHKD;
@@ -552,7 +553,8 @@ class _BreakBar extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              '$label · $dateRange · ${seg.days}天',
+              tr('{label} · {range} · {d}天',
+                  {'label': label, 'range': dateRange, 'd': seg.days}),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
@@ -677,7 +679,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
         child: OutlinedButton.icon(
           onPressed: () => context.read<TableTimerProvider>().start(),
           icon: const Icon(Icons.timer_outlined, size: 18),
-          label: const Text('打卡', style: TextStyle(fontSize: 14)),
+          label: Text(tr('打卡'), style: TextStyle(fontSize: 14)),
           style: OutlinedButton.styleFrom(
             foregroundColor: AppColors.seed,
             side: BorderSide(color: AppColors.seed.withValues(alpha: 0.4)),
@@ -725,7 +727,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    paused ? '已暂停' : '工时',
+                    paused ? tr('已暂停') : tr('工时'),
                     style: TextStyle(color: sub, fontSize: 13),
                   ),
                   const SizedBox(width: 6),
@@ -743,7 +745,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
             ),
           ),
           IconButton(
-            tooltip: '本场牌谱',
+            tooltip: tr('本场牌谱'),
             padding: EdgeInsets.zero,
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -753,7 +755,8 @@ class _TableTimerBarState extends State<_TableTimerBar> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => HandListPage(sessionKey: ms, title: '本场牌谱'),
+                  builder: (_) =>
+                      HandListPage(sessionKey: ms, title: tr('本场牌谱')),
                 ),
               );
             },
@@ -776,7 +779,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                 textStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
-              child: Text(paused ? '继续' : '暂停'),
+              child: Text(paused ? tr('继续') : tr('暂停')),
             ),
           ),
           const SizedBox(width: 8),
@@ -792,7 +795,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                 textStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
-              child: const Text('收工'),
+              child: Text(tr('收工')),
             ),
           ),
         ],
@@ -808,24 +811,24 @@ class _TableTimerBarState extends State<_TableTimerBar> {
 
     if (d < const Duration(minutes: 5) || d > const Duration(hours: 12)) {
       final hint = d < const Duration(minutes: 5)
-          ? '本次净工时不足 5 分钟，确定收工吗？'
-          : '本次净工时已超过 12 小时，确定收工吗？';
+          ? tr('本次净工时不足 5 分钟，确定收工吗？')
+          : tr('本次净工时已超过 12 小时，确定收工吗？');
       final restLine = rest >= const Duration(minutes: 1)
-          ? '\n中间休息 ${rest.inMinutes} 分钟，时长已扣除。'
+          ? tr('\n中间休息 {n} 分钟，时长已扣除。', {'n': rest.inMinutes})
           : '';
       final action = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('收工记一局？'),
+          title: Text(tr('收工记一局？')),
           content: Text('$hint$restLine'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'cancel'),
-              child: const Text('取消本次计时'),
+              child: Text(tr('取消本次计时')),
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, 'finish'),
-              child: const Text('收工'),
+              child: Text(tr('收工')),
             ),
           ],
         ),
@@ -856,10 +859,10 @@ class _TableTimerBarState extends State<_TableTimerBar> {
     if (saved != true && snap != null && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('本次未记录，已结束计时'),
+          content: Text(tr('本次未记录，已结束计时')),
           duration: const Duration(seconds: 8),
           action: SnackBarAction(
-            label: '恢复计时',
+            label: tr('恢复计时'),
             onPressed: () => timer.restore(snap),
           ),
         ),

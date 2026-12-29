@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/time_range.dart';
+import '../l10n/i18n.dart';
 import '../providers/poker_provider.dart';
 import '../theme/app_colors.dart';
 import 'trip_picker.dart';
@@ -37,15 +38,16 @@ class TimeRangeFilterBar extends StatelessWidget {
                 value: range.type.name,
                 isExpanded: true,
                 isDense: true,
-                underline: const SizedBox.shrink(),
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('全部数据')),
-                  DropdownMenuItem(value: 'thisMonth', child: Text('本月')),
-                  DropdownMenuItem(value: 'thisYear', child: Text('今年')),
-                  DropdownMenuItem(value: 'last7Days', child: Text('近7天')),
-                  DropdownMenuItem(value: 'last30Days', child: Text('近30天')),
-                  DropdownMenuItem(value: 'custom', child: Text('自定义')),
-                  DropdownMenuItem(value: 'trip', child: Text('按行程')),
+                underline: SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(value: 'all', child: Text(tr('全部数据'))),
+                  DropdownMenuItem(value: 'thisMonth', child: Text(tr('本月'))),
+                  DropdownMenuItem(value: 'thisYear', child: Text(tr('今年'))),
+                  DropdownMenuItem(value: 'last7Days', child: Text(tr('近7天'))),
+                  DropdownMenuItem(
+                      value: 'last30Days', child: Text(tr('近30天'))),
+                  DropdownMenuItem(value: 'custom', child: Text(tr('自定义'))),
+                  DropdownMenuItem(value: 'trip', child: Text(tr('按行程'))),
                 ],
                 onChanged: (v) async {
                   if (v == 'custom') {

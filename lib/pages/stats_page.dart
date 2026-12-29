@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/i18n.dart';
 import '../models/poker_record.dart';
+import '../models/slice_stat.dart';
 import '../providers/poker_provider.dart';
 import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
@@ -19,7 +21,7 @@ class StatsPage extends StatelessWidget {
     return Column(
       children: [
         // 时间筛选栏
-        TimeRangeFilterBar(label: '统计范围：', provider: provider),
+        TimeRangeFilterBar(label: tr('统计范围：'), provider: provider),
         // 统计内容
         Expanded(
           child: filteredRecords.isEmpty
@@ -30,11 +32,11 @@ class StatsPage extends StatelessWidget {
                       Icon(Icons.bar_chart_outlined,
                           size: 64, color: AppColors.emptyIcon),
                       const SizedBox(height: 16),
-                      Text('暂无数据',
+                      Text(tr('暂无数据'),
                           style: TextStyle(
                               color: AppColors.textSecondary, fontSize: 16)),
                       const SizedBox(height: 8),
-                      Text('记账后这里会显示汇总统计',
+                      Text(tr('记账后这里会显示汇总统计'),
                           style: TextStyle(
                               color: AppColors.textMuted, fontSize: 13)),
                     ],
@@ -48,9 +50,34 @@ class StatsPage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _buildSummaryCard(provider, filteredRecords),
                     const SizedBox(height: 16),
-                    _buildExtremesCard(provider, filteredRecords, context, hidden),
+                    _buildExtremesCard(
+                        provider, filteredRecords, context, hidden),
                     const SizedBox(height: 16),
-                    _buildLocationStats(provider, filteredRecords, hidden),
+                    _buildSliceCard(
+                      title: tr('各场地盈亏（港币）'),
+                      stats: provider.statsByLocation(filteredRecords),
+                      hidden: hidden,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSliceCard(
+                      title: tr('按盲注级别'),
+                      stats: provider.statsByBlind(filteredRecords),
+                      hidden: hidden,
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSliceCard(
+                      title: tr('按星期'),
+                      stats: provider.statsByWeekday(filteredRecords),
+                      hidden: hidden,
+                      labelOf: (label) => tr(label),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildSliceCard(
+                      title: tr('按月'),
+                      stats: provider.statsByMonth(filteredRecords),
+                      hidden: hidden,
+                      showCumulative: true,
+                    ),
                     const SizedBox(height: 24),
                   ],
                 ),
@@ -66,9 +93,8 @@ class StatsPage extends StatelessWidget {
     final lossCount = provider.lossSessions(records);
     final breakEven = provider.breakevenSessions(records);
     final decided = profitCount + lossCount;
-    final winRate = decided > 0
-        ? (profitCount / decided * 100).toStringAsFixed(1)
-        : '0';
+    final winRate =
+        decided > 0 ? (profitCount / decided * 100).toStringAsFixed(1) : '0';
 
     return Card(
       elevation: 1,
@@ -78,17 +104,17 @@ class StatsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '整体汇总',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            Text(
+              tr('整体汇总'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildStatItem('总场次', '$totalSessions 场'),
-                _buildStatItem('总时长', '${totalHours.toStringAsFixed(1)} h'),
-                _buildStatItem('胜率', '$winRate%'),
+                _buildStatItem(tr('总场次'), tr('{n} 场', {'n': totalSessions})),
+                _buildStatItem(tr('总时长'), '${totalHours.toStringAsFixed(1)} h'),
+                _buildStatItem(tr('胜率'), '$winRate%'),
               ],
             ),
             const SizedBox(height: 16),
@@ -97,10 +123,12 @@ class StatsPage extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                _buildStatItem('盈利场次', '$profitCount 场', color: AppColors.win),
-                _buildStatItem('亏损场次', '$lossCount 场', color: AppColors.loss),
+                _buildStatItem(tr('盈利场次'), tr('{n} 场', {'n': profitCount}),
+                    color: AppColors.win),
+                _buildStatItem(tr('亏损场次'), tr('{n} 场', {'n': lossCount}),
+                    color: AppColors.loss),
                 if (breakEven > 0)
-                  _buildStatItem('保本场次', '$breakEven 场'),
+                  _buildStatItem(tr('保本场次'), tr('{n} 场', {'n': breakEven})),
               ],
             ),
           ],
@@ -116,11 +144,9 @@ class StatsPage extends StatelessWidget {
     final netCNY = provider.totalNetProfitCNY(records);
     final totalSessions = provider.totalSessions(records);
     final profitCount = provider.profitSessions(records);
-    final decided =
-        profitCount + provider.lossSessions(records);
-    final winRate = decided > 0
-        ? (profitCount / decided * 100).toStringAsFixed(1)
-        : '0';
+    final decided = profitCount + provider.lossSessions(records);
+    final winRate =
+        decided > 0 ? (profitCount / decided * 100).toStringAsFixed(1) : '0';
     final isWin = netHKD > 0;
     final isLoss = netHKD < 0;
     final sign = isWin ? '+' : (isLoss ? '-' : '');
@@ -143,13 +169,15 @@ class StatsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '累计净盈亏 (HKD)',
+                  tr('累计净盈亏 (HKD)'),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  hidden ? kMaskedNumber : '$sign${netHKD.abs().toStringAsFixed(0)}',
+                  hidden
+                      ? kMaskedNumber
+                      : '$sign${netHKD.abs().toStringAsFixed(0)}',
                   style: TextStyle(
                     fontSize: 40,
                     fontWeight: FontWeight.w700,
@@ -157,7 +185,9 @@ class StatsPage extends StatelessWidget {
                         ? AppColors.textSecondary
                         : (isWin
                             ? AppColors.win
-                            : (isLoss ? AppColors.loss : AppColors.textSecondary)),
+                            : (isLoss
+                                ? AppColors.loss
+                                : AppColors.textSecondary)),
                     fontFeatures: AppColors.tabular,
                     height: 1.1,
                   ),
@@ -181,7 +211,7 @@ class StatsPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '累计 $totalSessions 场 · 胜率 $winRate%',
+                  tr('累计 {n} 场 · 胜率 {r}%', {'n': totalSessions, 'r': winRate}),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -216,9 +246,9 @@ class StatsPage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '单场极值（港币）',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            Text(
+              tr('单场极值（港币）'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             Row(
@@ -238,16 +268,19 @@ class StatsPage extends StatelessWidget {
                       : null,
                   child: Column(
                     children: [
-                      const Text('最大盈利',
-                          style: TextStyle(
+                      Text(tr('最大盈利'),
+                          style: const TextStyle(
                               fontSize: 13, color: AppColors.textMuted)),
                       const SizedBox(height: 6),
                       Text(
-                        hidden ? kMaskedNumber : '+${maxProfit.toStringAsFixed(0)}',
+                        hidden
+                            ? kMaskedNumber
+                            : '+${maxProfit.toStringAsFixed(0)}',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: hidden ? AppColors.textSecondary : AppColors.win,
+                          color:
+                              hidden ? AppColors.textSecondary : AppColors.win,
                           fontFeatures: AppColors.tabular,
                         ),
                       ),
@@ -269,16 +302,19 @@ class StatsPage extends StatelessWidget {
                       : null,
                   child: Column(
                     children: [
-                      const Text('最大亏损',
-                          style: TextStyle(
+                      Text(tr('最大亏损'),
+                          style: const TextStyle(
                               fontSize: 13, color: AppColors.textMuted)),
                       const SizedBox(height: 6),
                       Text(
-                        hidden ? kMaskedNumber : '-${maxLoss.toStringAsFixed(0)}',
+                        hidden
+                            ? kMaskedNumber
+                            : '-${maxLoss.toStringAsFixed(0)}',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: hidden ? AppColors.textSecondary : AppColors.loss,
+                          color:
+                              hidden ? AppColors.textSecondary : AppColors.loss,
                           fontFeatures: AppColors.tabular,
                         ),
                       ),
@@ -293,52 +329,135 @@ class StatsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildLocationStats(
-      PokerProvider provider, List<PokerRecord> records, bool hidden) {
-    final locationStats = provider.profitByLocation(records);
-    if (locationStats.isEmpty) return const SizedBox.shrink();
+  /// 切片卡（按场地 / 级别 / 星期 / 月份）：每行 = 标签 + 场次时长 + 盈亏 + BB/h + 比例条
+  Widget _buildSliceCard({
+    required String title,
+    required List<SliceStat> stats,
+    required bool hidden,
+    bool showCumulative = false,
+    String Function(String label)? labelOf,
+  }) {
+    if (stats.isEmpty) return const SizedBox.shrink();
 
-    final sortedEntries = locationStats.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    var maxAbs = 0.0;
+    for (final s in stats) {
+      final v = s.hkd.abs();
+      if (v > maxAbs) maxAbs = v;
+    }
+
+    var cum = 0.0;
+    final rows = <Widget>[];
+    for (final s in stats) {
+      cum += s.hkd;
+      final label = labelOf == null ? s.label : labelOf(s.label);
+      final isPos = s.hkd > 0;
+      final isNeg = s.hkd < 0;
+      final sign = isPos ? '+' : (isNeg ? '-' : '');
+      final sub = tr(
+          '{n} 场 · {h}h', {'n': s.sessions, 'h': s.hours.toStringAsFixed(1)});
+      final bbText =
+          s.hasBb ? 'BB/h ${s.bbPerHour.toStringAsFixed(1)}' : 'BB/h —';
+      final frac = maxAbs > 0 ? (s.hkd.abs() / maxAbs).clamp(0.02, 1.0) : 0.0;
+      rows.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: Text(label,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13)),
+                ),
+                Text(
+                  hidden
+                      ? kMaskedNumber
+                      : '$sign${s.hkd.abs().toStringAsFixed(0)}',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: hidden
+                        ? AppColors.textSecondary
+                        : (isPos
+                            ? AppColors.win
+                            : (isNeg
+                                ? AppColors.loss
+                                : AppColors.textSecondary)),
+                    fontFeatures: AppColors.tabular,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Text(sub,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: AppColors.textMuted)),
+                if (showCumulative) ...[
+                  Text(
+                    ' · ${tr('累计 {v}', {
+                          'v':
+                              '${cum >= 0 ? '+' : ''}${cum.abs().toStringAsFixed(0)}'
+                        })}',
+                    style: const TextStyle(
+                        fontSize: 10.5, color: AppColors.textMuted),
+                  ),
+                ],
+                const Spacer(),
+                Text(
+                  hidden ? kMaskedNumber : bbText,
+                  style: const TextStyle(
+                      fontSize: 10.5, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+            if (!hidden) ...[
+              const SizedBox(height: 5),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: SizedBox(
+                  height: 3,
+                  child: LayoutBuilder(
+                    builder: (c, box) => Stack(
+                      children: [
+                        Container(color: AppColors.hairline),
+                        Container(
+                          width: box.maxWidth * frac,
+                          color: isPos
+                              ? AppColors.win.withValues(alpha: 0.45)
+                              : (isNeg
+                                  ? AppColors.loss.withValues(alpha: 0.45)
+                                  : AppColors.hairline),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ));
+    }
 
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '各场地盈亏（港币）',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 12),
-            ...sortedEntries.map((entry) {
-              final isPositive = entry.value >= 0;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(entry.key, style: const TextStyle(fontSize: 14)),
-                    Text(
-                      hidden
-                          ? '$kMaskedNumber HKD'
-                          : '${isPositive ? '+' : ''}${entry.value.toStringAsFixed(0)} HKD',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: hidden
-                            ? AppColors.textSecondary
-                            : (isPositive ? AppColors.win : AppColors.loss),
-                        fontFeatures: AppColors.tabular,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
+            const SizedBox(height: 8),
+            ...rows,
           ],
         ),
       ),

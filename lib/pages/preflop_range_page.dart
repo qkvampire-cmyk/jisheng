@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../l10n/i18n.dart';
 
 import '../theme/app_colors.dart';
 import '../utils/preflop_range.dart';
@@ -29,7 +30,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
   double _brush = 1.0;
   String? _preset = 'BTN';
   List<int> _order = const [];
-  String _cellInfo = '点格子涂权重（画笔 100 = 满格）';
+  String _cellInfo = tr('点格子涂权重（画笔 100 = 满格）');
   int? _lastPaint;
 
   static const _brushValues = [0, 25, 50, 75, 100];
@@ -119,8 +120,14 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
 
   String _cellInfoOf(int idx) {
     final eq = (_engine.eqVsRandom[idx] * 100).toStringAsFixed(1);
-    return '${rangeClassLabel(idx)}：权重 ${_weightText(_w[idx])} · '
-        '对随机权益 $eq% · ${rangeClassCombos(idx)} 组合';
+    return tr('{c}：权重 {w} · ', {
+          'c': rangeClassLabel(idx),
+          'w': _weightText(_w[idx]),
+        }) +
+        tr('对随机权益 {e}% · {n} 组合', {
+          'e': eq,
+          'n': rangeClassCombos(idx),
+        });
   }
 
   void _paintCell(int idx) {
@@ -146,7 +153,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
     final combos = _combosOf(_w);
     final pct = combos / kRangeTotalCombos * 100;
     return Scaffold(
-      appBar: const AppAppBar(title: '翻前范围计算器'),
+      appBar: AppAppBar(title: tr('翻前范围计算器')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(10, 10, 10, 30),
         children: [
@@ -188,14 +195,18 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '当前范围',
+                Text(
+                  tr('当前范围'),
                   style:
                       TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '$hands 手牌 · ${combos.round()} 组合 / $kRangeTotalCombos',
+                  tr('{h} 手牌 · {c} 组合 / {tot}', {
+                    'h': hands,
+                    'c': combos.round(),
+                    'tot': kRangeTotalCombos,
+                  }),
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.textSecondary,
@@ -266,19 +277,19 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
               ),
             ),
             const SizedBox(height: 10),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 4),
               child: Row(
                 children: [
                   Text(
-                    '顺序',
+                    tr('顺序'),
                     style:
                         TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '手牌强度（对随机手牌权益）从高到低',
+                      tr('手牌强度（对随机手牌权益）从高到低'),
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
@@ -304,8 +315,8 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '位置开池表 · 8人台 5% 抽水（GTOW 锚点 + 抽水校正）',
+            Text(
+              tr('位置开池表 · 8人台 5% 抽水（GTOW 锚点 + 抽水校正）'),
               style: TextStyle(fontSize: 11.5, color: AppColors.textMuted),
             ),
             const SizedBox(height: 8),
@@ -360,8 +371,8 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 children: [
-                  const Text(
-                    '画笔',
+                  Text(
+                    tr('画笔'),
                     style:
                         TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
@@ -389,25 +400,25 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _btn('清空', () {
+                  _btn(tr('清空'), () {
                     _w.fillRange(0, kRangeClassCount, 0);
                     _preset = null;
                     setState(() {});
                   }),
-                  _btn('全选', () {
+                  _btn(tr('全选'), () {
                     _w.fillRange(0, kRangeClassCount, 1);
                     _preset = null;
                     setState(() {});
                   }),
-                  _btn('反选', () {
+                  _btn(tr('反选'), () {
                     for (var i = 0; i < kRangeClassCount; i++) {
                       _w[i] = _w[i] > 0 ? 0 : 1;
                     }
                     _preset = null;
                     setState(() {});
                   }),
-                  _btn('复制文本', _copyCurrent),
-                  _btn('重置', () {
+                  _btn(tr('复制文本'), _copyCurrent),
+                  _btn(tr('重置'), () {
                     _brush = 1;
                     _loadPreset('BTN');
                   }),
@@ -415,10 +426,10 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
               ),
             ),
             const SizedBox(height: 8),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
               child: Text(
-                '格子底色按权重的比例从底部填起，满格 100%。点格子 = 涂成当前画笔值，按住拖可连涂；0 是橡皮。',
+                tr('格子底色按权重的比例从底部填起，满格 100%。点格子 = 涂成当前画笔值，按住拖可连涂；0 是橡皮。'),
                 style: TextStyle(
                     fontSize: 11, color: AppColors.textMuted, height: 1.5),
               ),
@@ -602,8 +613,8 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
     Clipboard.setData(ClipboardData(text: t));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('已复制范围文本'),
+      SnackBar(
+        content: Text(tr('已复制范围文本')),
         duration: Duration(milliseconds: 1200),
       ),
     );
@@ -645,8 +656,12 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                 Expanded(
                   child: Text(
                     st.combos > 0
-                        ? '${st.combos.round()} 组合 · ${st.pct.toStringAsFixed(1)}% · ${st.hands} 手'
-                        : '空',
+                        ? tr('{c} 组合 · {p}% · {h} 手', {
+                            'c': st.combos.round(),
+                            'p': st.pct.toStringAsFixed(1),
+                            'h': st.hands,
+                          })
+                        : tr('空'),
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
@@ -660,7 +675,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
             Row(
               children: [
                 Expanded(
-                  child: _slotBtn('用当前网格', () {
+                  child: _slotBtn(tr('用当前网格'), () {
                     if (id == 'A') {
                       _slotA.setAll(0, _w);
                     } else {
@@ -672,7 +687,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: _slotBtn('载入网格', () {
+                  child: _slotBtn(tr('载入网格'), () {
                     _w.setAll(0, id == 'A' ? _slotA : _slotB);
                     _preset = null;
                     setState(() {});
@@ -680,7 +695,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: _slotBtn('复制文本', () => _copy(_slotText(id))),
+                  child: _slotBtn(tr('复制文本'), () => _copy(_slotText(id))),
                 ),
               ],
             ),
@@ -695,8 +710,8 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                 filled: true,
                 fillColor: AppColors.surfaceTint,
                 hintText: id == 'A'
-                    ? '粘贴范围文本，如 22+,A2s+,KTs+,AJo+,KQo'
-                    : '粘贴范围文本，如 TT+,AQ+',
+                    ? tr('粘贴范围文本，如 22+,A2s+,KTs+,AJo+,KQo')
+                    : tr('粘贴范围文本，如 TT+,AQ+'),
                 hintStyle: const TextStyle(
                   fontSize: 12,
                   color: AppColors.placeholder,
@@ -781,7 +796,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
           if (!ready) const SizedBox(height: 6),
           if (!ready)
             Text(
-              '${sa.combos <= 0 ? 'A' : 'B'} 还空着：点那个槽的「用当前网格」，或者直接把范围文本贴进文本框。',
+              '${sa.combos <= 0 ? 'A' : 'B'} ${tr('还空着：点那个槽的「用当前网格」，或者直接把范围文本贴进文本框。')}',
               style: const TextStyle(
                 fontSize: 11.5,
                 color: AppColors.textMuted,
@@ -800,9 +815,15 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
             ),
             const SizedBox(height: 6),
             Text(
-              'A ${sa.combos.round()} 组合 × B ${sb.combos.round()} 组合 = '
-              '${r.product.round()} 对，有效 ${r.pairs.round()} 对'
-              '${cut ? '（已剔除撞牌）' : ''}',
+              '${tr('A {a} 组合 × B {b} 组合 = ', {
+                    'a': sa.combos.round(),
+                    'b': sb.combos.round()
+                  })}'
+              '${tr('{p} 对，有效 {q} 对', {
+                    'p': r.product.round(),
+                    'q': r.pairs.round()
+                  })}'
+              '${cut ? tr('（已剔除撞牌）') : ''}',
               style: const TextStyle(
                 fontSize: 11.5,
                 color: AppColors.textSecondary,
@@ -823,22 +844,22 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: const ExpansionTile(
+        child: ExpansionTile(
           tilePadding: EdgeInsets.symmetric(horizontal: 4),
           childrenPadding: EdgeInsets.fromLTRB(4, 0, 4, 8),
           title: Text(
-            '用法说明',
+            tr('用法说明'),
             style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
           ),
           children: [
-            _HelpText(
-                '涂范围：先选画笔（0/25/50/75/100，0 是橡皮），点格子涂成那个权重，按住拖可连涂。格子底色高度 = 权重占比，数字就是权重。'),
-            _HelpText(
-                '滑块 / 百分比：一律按手牌强度（对随机手牌权益）从高到低填 top X%，所以 10%/15%/20% 就是标准的前 10/15/20% 强牌范围。位置开池表是独立载入的权重（8 人台 150bb、5% 抽水 5bb cap 估算表：GTOW cEV 锚点 + 抽水校正），点一下整格替换当前网格；SB 那档只含 raise（该表 SB 另有 4.9% 的 limp）。混合百分比现场按 ≥50% 当开、<50% 当弃。'),
-            _HelpText(
-                '文本：A/B 槽里的文本框就是范围本身，改字立刻生效（支持 22+、A2s+、KTs+、T9s+、AA:50；不写 s/o 的 AK 算 AKs+AKo）。「复制文本」把范围拷出来，「载入网格」把槽里的范围放回网格继续改。'),
-            _HelpText(
-                '权益：按 169×169 手牌对权益矩阵、逐个组合剔除撞牌后加权，等价于穷举全组合。组合数口径：对子 6 / 同花 4 / 非同花 12，全 1326。'),
+            _HelpText(tr(
+                '涂范围：先选画笔（0/25/50/75/100，0 是橡皮），点格子涂成那个权重，按住拖可连涂。格子底色高度 = 权重占比，数字就是权重。')),
+            _HelpText(tr(
+                '滑块 / 百分比：一律按手牌强度（对随机手牌权益）从高到低填 top X%，所以 10%/15%/20% 就是标准的前 10/15/20% 强牌范围。位置开池表是独立载入的权重（8 人台 150bb、5% 抽水 5bb cap 估算表：GTOW cEV 锚点 + 抽水校正），点一下整格替换当前网格；SB 那档只含 raise（该表 SB 另有 4.9% 的 limp）。混合百分比现场按 ≥50% 当开、<50% 当弃。')),
+            _HelpText(tr(
+                '文本：A/B 槽里的文本框就是范围本身，改字立刻生效（支持 22+、A2s+、KTs+、T9s+、AA:50；不写 s/o 的 AK 算 AKs+AKo）。「复制文本」把范围拷出来，「载入网格」把槽里的范围放回网格继续改。')),
+            _HelpText(tr(
+                '权益：按 169×169 手牌对权益矩阵、逐个组合剔除撞牌后加权，等价于穷举全组合。组合数口径：对子 6 / 同花 4 / 非同花 12，全 1326。')),
           ],
         ),
       ),

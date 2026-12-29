@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:ui' as ui;
+import '../l10n/i18n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
@@ -33,11 +34,12 @@ class _HandViewPageState extends State<HandViewPage> {
     try {
       final boundary =
           _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) throw Exception('未找到牌谱画面');
-      final pixelRatio = (1080 / boundary.size.width).clamp(1.0, 4.0).toDouble();
+      if (boundary == null) throw Exception(tr('未找到牌谱画面'));
+      final pixelRatio =
+          (1080 / boundary.size.width).clamp(1.0, 4.0).toDouble();
       final image = await boundary.toImage(pixelRatio: pixelRatio);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null) throw Exception('生成图片失败');
+      if (byteData == null) throw Exception(tr('生成图片失败'));
       final dir = await getTemporaryDirectory();
       final path =
           '${dir.path}/jisheng_hand_${hand.id ?? DateTime.now().millisecondsSinceEpoch}.png';
@@ -47,7 +49,7 @@ class _HandViewPageState extends State<HandViewPage> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('分享失败：$e')));
+            .showSnackBar(SnackBar(content: Text(tr('分享失败：{e}', {'e': e}))));
       }
     } finally {
       if (mounted) setState(() => _sharing = false);
@@ -60,9 +62,9 @@ class _HandViewPageState extends State<HandViewPage> {
     final hand = provider.byId(widget.handId);
     if (hand == null) {
       return Scaffold(
-        appBar: const AppAppBar(title: '牌谱'),
-        body: const Center(
-          child: Text('牌谱不存在或已删除',
+        appBar: AppAppBar(title: tr('牌谱')),
+        body: Center(
+          child: Text(tr('牌谱不存在或已删除'),
               style: TextStyle(color: AppColors.textSecondary)),
         ),
       );
@@ -70,21 +72,20 @@ class _HandViewPageState extends State<HandViewPage> {
     final state = replayHand(hand.setup, hand.events);
     return Scaffold(
       appBar: AppAppBar(
-        title: '牌谱',
+        title: tr('牌谱'),
         actions: [
           IconButton(
-            tooltip: '编辑牌谱',
+            tooltip: tr('编辑牌谱'),
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                    builder: (_) => HandRecorderPage(hand: hand)),
+                MaterialPageRoute(builder: (_) => HandRecorderPage(hand: hand)),
               );
             },
           ),
           IconButton(
-            tooltip: '分享图片',
+            tooltip: tr('分享图片'),
             icon: _sharing
                 ? const SizedBox(
                     width: 18,
@@ -122,7 +123,7 @@ class _HandViewPageState extends State<HandViewPage> {
                 );
               },
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('记下一手（沿用本场设置）',
+              label: Text(tr('记下一手（沿用本场设置）'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           ),

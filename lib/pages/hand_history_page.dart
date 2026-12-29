@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/i18n.dart';
 import 'package:intl/intl.dart';
 import '../models/poker_record.dart';
 import '../providers/poker_provider.dart';
@@ -24,10 +25,10 @@ class HandHistoryPage extends StatelessWidget {
           children: [
             _buildChipIcon(),
             const SizedBox(height: 16),
-            const Text('暂无牌谱记录',
+            Text(tr('暂无牌谱记录'),
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
             const SizedBox(height: 8),
-            const Text('记账时展开「牌局详情」即可记录',
+            Text(tr('记账时展开「牌局详情」即可记录'),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
             const SizedBox(height: 20),
             FilledButton.icon(
@@ -40,7 +41,7 @@ class HandHistoryPage extends StatelessWidget {
                 );
               },
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('记一局'),
+              label: Text(tr('记一局')),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.seed,
                 foregroundColor: Colors.white,

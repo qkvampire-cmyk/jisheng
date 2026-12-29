@@ -25,7 +25,8 @@ class AppChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.14) : AppColors.surfaceTint,
+          color:
+              selected ? color.withValues(alpha: 0.14) : AppColors.surfaceTint,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? color : AppColors.barLine,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/i18n.dart';
 import '../models/hand_history.dart';
 import '../providers/hand_history_provider.dart';
 import '../theme/app_colors.dart';
@@ -68,7 +69,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
   Future<void> _editSeatStack(String seat) async {
     final v = await showNumberPad(
       context,
-      title: '${positionCn(seat)} 筹码 (BB)',
+      title: tr('{p} 筹码 (BB)', {'p': positionCn(seat)}),
       initial: _stackOf(seat),
       suffix: 'BB',
     );
@@ -93,9 +94,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
       _blinds = init.blinds.isNotEmpty ? init.blinds : '50/100';
       _anteBb = init.anteBb > 0 ? init.anteBb : 0.5;
       _strBb = init.strBb > 0 ? init.strBb : 2;
-      _anteMode = init.anteBb > 0
-          ? 'ante'
-          : (init.strBb > 0 ? 'str' : 'none');
+      _anteMode = init.anteBb > 0 ? 'ante' : (init.strBb > 0 ? 'str' : 'none');
       init.stacks.forEach((seat, v) {
         if (kPositions.contains(seat) && v > 0) _stacks[seat] = v;
       });
@@ -106,16 +105,14 @@ class _HandSetupPageState extends State<HandSetupPage> {
     _blinds = p.lastBlinds.isNotEmpty ? p.lastBlinds : '50/100';
     _anteBb = p.lastAnteBb > 0 ? p.lastAnteBb : 0.5;
     _strBb = p.lastStrBb > 0 ? p.lastStrBb : 2;
-    _anteMode = p.lastAnteBb > 0
-        ? 'ante'
-        : (p.lastStrBb > 0 ? 'str' : 'none');
+    _anteMode = p.lastAnteBb > 0 ? 'ante' : (p.lastStrBb > 0 ? 'str' : 'none');
   }
 
   Future<void> _start() async {
     if (_starting) return;
     if (_heroCards.length < 2) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('请先选择两张手牌')));
+          .showSnackBar(SnackBar(content: Text(tr('请先选择两张手牌'))));
       return;
     }
     setState(() => _starting = true);
@@ -158,7 +155,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AppAppBar(title: '记一手牌'),
+      appBar: AppAppBar(title: tr('记一手牌')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
         children: [
@@ -178,188 +175,192 @@ class _HandSetupPageState extends State<HandSetupPage> {
               seatHeight: 54,
               onTapSeat: (seat) => setState(() => _heroSeat = seat),
               onLongPressSeat: _editSeatStack,
-            center: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${positionCn(_heroSeat)} · ${fmtBb(_stackOf(_heroSeat))}BB',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '点座位选我的位置 · 长按座位改筹码',
-                  style: TextStyle(
-                      fontSize: 10, color: Colors.white.withValues(alpha: 0.5)),
-                ),
-              ],
-            ),
-            seatBuilder: (ctx, seat) {
-              final selected = seat == _heroSeat;
-              final custom = _stacks.containsKey(seat);
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              center: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppColors.feltSeatActive
-                          : AppColors.feltSeat,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: selected
-                            ? Colors.amber.shade300
-                            : AppColors.feltSeatBorder,
-                        width: selected ? 1.5 : 0.7,
-                      ),
-                    ),
-                    child: Text(
-                      positionCn(seat),
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        color: selected ? Colors.white : AppColors.feltSeatText,
-                        fontWeight:
-                            selected ? FontWeight.w800 : FontWeight.w600,
-                      ),
+                  Text(
+                    '${positionCn(_heroSeat)} · ${fmtBb(_stackOf(_heroSeat))}BB',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      '${fmtBb(_stackOf(seat))}BB${custom ? '*' : ''}',
-                      style: TextStyle(
-                        fontSize: 8.5,
-                        fontWeight: FontWeight.w600,
-                        color: custom
-                            ? Colors.amber.shade300
-                            : Colors.white.withValues(alpha: 0.75),
-                      ),
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr('点座位选我的位置 · 长按座位改筹码'),
+                    style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.white.withValues(alpha: 0.5)),
                   ),
                 ],
-              );
-            },
+              ),
+              seatBuilder: (ctx, seat) {
+                final selected = seat == _heroSeat;
+                final custom = _stacks.containsKey(seat);
+                return Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? AppColors.feltSeatActive
+                            : AppColors.feltSeat,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: selected
+                              ? Colors.amber.shade300
+                              : AppColors.feltSeatBorder,
+                          width: selected ? 1.5 : 0.7,
+                        ),
+                      ),
+                      child: Text(
+                        positionCn(seat),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          color:
+                              selected ? Colors.white : AppColors.feltSeatText,
+                          fontWeight:
+                              selected ? FontWeight.w800 : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        '${fmtBb(_stackOf(seat))}BB${custom ? '*' : ''}',
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w600,
+                          color: custom
+                              ? Colors.amber.shade300
+                              : Colors.white.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 8),
           _buildSettingsToggle(),
           if (_showSettings) ...[
             const SizedBox(height: 8),
-            _sectionTitle('有效筹码'),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final v in _effOptions)
-                _chip('${fmtBb(v)}BB', (_effBb - v).abs() < 0.01, () {
-                  _setEffBb(v);
-                }),
-              _chip(
-                _effOptions.any((v) => (v - _effBb).abs() < 0.01)
-                    ? '自定义'
-                    : '${fmtBb(_effBb)}BB',
-                !_effOptions.any((v) => (v - _effBb).abs() < 0.01),
-                () async {
-                  final v = await showNumberPad(context,
-                      title: '有效筹码 (BB)', initial: _effBb, suffix: 'BB');
-                  if (v != null && v > 0) _setEffBb(v);
-                },
-              ),
-            ],
-          ),
-          if (_stacks.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text(
-                '有座位单独设了筹码（带 * 号）；改上面的有效筹码会全部重置',
-                style: TextStyle(fontSize: 11, color: AppColors.textMuted),
-              ),
+            _sectionTitle(tr('有效筹码')),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final v in _effOptions)
+                  _chip('${fmtBb(v)}BB', (_effBb - v).abs() < 0.01, () {
+                    _setEffBb(v);
+                  }),
+                _chip(
+                  _effOptions.any((v) => (v - _effBb).abs() < 0.01)
+                      ? tr('自定义')
+                      : '${fmtBb(_effBb)}BB',
+                  !_effOptions.any((v) => (v - _effBb).abs() < 0.01),
+                  () async {
+                    final v = await showNumberPad(context,
+                        title: tr('有效筹码 (BB)'), initial: _effBb, suffix: 'BB');
+                    if (v != null && v > 0) _setEffBb(v);
+                  },
+                ),
+              ],
             ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _sectionTitle('盲注'),
-              for (final b in _blindOptions)
-                _chip(b, _blinds == b, () => setState(() => _blinds = b)),
-              _chip(
-                _blindOptions.contains(_blinds) ? '自定义' : _blinds,
-                !_blindOptions.contains(_blinds),
-                _editBlinds,
+            if (_stacks.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  tr('有座位单独设了筹码（带 * 号）；改上面的有效筹码会全部重置'),
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _sectionTitle('前注 / 抓头'),
-              _chip('无', _anteMode == 'none',
-                  () => setState(() => _anteMode = 'none')),
-              _chip(
-                _anteMode == 'ante' ? 'ANTE ${fmtBb(_anteBb)}BB' : 'ANTE',
-                _anteMode == 'ante',
-                () => setState(() => _anteMode = 'ante'),
-              ),
-              _chip(
-                _anteMode == 'str' ? 'STR ${fmtBb(_strBb)}BB' : 'STR',
-                _anteMode == 'str',
-                () => setState(() => _anteMode = 'str'),
-              ),
-            ],
-          ),
-          if (_anteMode != 'none')
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  Text(
-                    _anteMode == 'ante' ? '每人前注' : '枪口抓头到',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(width: 6),
-                  TextButton(
-                    onPressed: () async {
-                      final v = await showNumberPad(
-                        context,
-                        title: _anteMode == 'ante' ? '前注 (BB)' : '抓头 (BB)',
-                        initial: _anteMode == 'ante' ? _anteBb : _strBb,
-                        suffix: 'BB',
-                      );
-                      if (v != null && v > 0) {
-                        setState(() {
-                          if (_anteMode == 'ante') {
-                            _anteBb = v;
-                          } else {
-                            _strBb = v;
-                          }
-                        });
-                      }
-                    },
-                    child: Text(
-                      '${fmtBb(_anteMode == 'ante' ? _anteBb : _strBb)} BB',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _sectionTitle(tr('盲注')),
+                for (final b in _blindOptions)
+                  _chip(b, _blinds == b, () => setState(() => _blinds = b)),
+                _chip(
+                  _blindOptions.contains(_blinds) ? tr('自定义') : _blinds,
+                  !_blindOptions.contains(_blinds),
+                  _editBlinds,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _sectionTitle(tr('前注 / 抓头')),
+                _chip(tr('无'), _anteMode == 'none',
+                    () => setState(() => _anteMode = 'none')),
+                _chip(
+                  _anteMode == 'ante' ? 'ANTE ${fmtBb(_anteBb)}BB' : 'ANTE',
+                  _anteMode == 'ante',
+                  () => setState(() => _anteMode = 'ante'),
+                ),
+                _chip(
+                  _anteMode == 'str' ? 'STR ${fmtBb(_strBb)}BB' : 'STR',
+                  _anteMode == 'str',
+                  () => setState(() => _anteMode = 'str'),
+                ),
+              ],
+            ),
+            if (_anteMode != 'none')
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      _anteMode == 'ante' ? tr('每人前注') : tr('枪口抓头到'),
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    TextButton(
+                      onPressed: () async {
+                        final v = await showNumberPad(
+                          context,
+                          title: _anteMode == 'ante'
+                              ? tr('前注 (BB)')
+                              : tr('抓头 (BB)'),
+                          initial: _anteMode == 'ante' ? _anteBb : _strBb,
+                          suffix: 'BB',
+                        );
+                        if (v != null && v > 0) {
+                          setState(() {
+                            if (_anteMode == 'ante') {
+                              _anteBb = v;
+                            } else {
+                              _strBb = v;
+                            }
+                          });
+                        }
+                      },
+                      child: Text(
+                        '${fmtBb(_anteMode == 'ante' ? _anteBb : _strBb)} BB',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: 8),
           ],
           const SizedBox(height: 8),
           Row(
             children: [
-              _sectionTitle('我的手牌'),
+              _sectionTitle(tr('我的手牌')),
               const SizedBox(width: 10),
               PlayingCard(
                 card: _heroCards.isNotEmpty ? _heroCards[0] : '',
@@ -376,10 +377,8 @@ class _HandSetupPageState extends State<HandSetupPage> {
               Expanded(
                 child: Text(
                   _heroCards.isEmpty
-                      ? '点下面的牌选择（点已选的牌可取消）'
-                      : _heroCards
-                          .map(cardLabel)
-                          .join(' '),
+                      ? tr('点下面的牌选择（点已选的牌可取消）')
+                      : _heroCards.map(cardLabel).join(' '),
                   style: const TextStyle(
                       fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -410,8 +409,9 @@ class _HandSetupPageState extends State<HandSetupPage> {
             child: ElevatedButton(
               onPressed: _starting ? null : _start,
               child: Text(
-                _heroCards.length < 2 ? '开始记录（先选 2 张手牌）' : '开始记录 ▸',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                _heroCards.length < 2 ? tr('开始记录（先选 2 张手牌）') : tr('开始记录 ▸'),
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -426,7 +426,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
       _blinds,
       if (_anteMode == 'ante') 'ANTE ${fmtBb(_anteBb)}',
       if (_anteMode == 'str') 'STR ${fmtBb(_strBb)}',
-      if (_stacks.isNotEmpty) '${_stacks.length} 座单独筹码',
+      if (_stacks.isNotEmpty) tr('{n} 座单独筹码', {'n': _stacks.length}),
     ];
     return parts.join(' · ');
   }
@@ -459,9 +459,9 @@ class _HandSetupPageState extends State<HandSetupPage> {
               ),
             ),
             Text(
-              _showSettings ? '收起' : '调整',
-              style: const TextStyle(
-                  fontSize: 12, color: AppColors.textSecondary),
+              _showSettings ? tr('收起') : tr('调整'),
+              style:
+                  const TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
             Icon(
               _showSettings ? Icons.expand_less : Icons.expand_more,
@@ -491,20 +491,21 @@ class _HandSetupPageState extends State<HandSetupPage> {
 
   Future<void> _editBlinds() async {
     final parts = _blinds.split('/');
-    final sbCtrl = TextEditingController(text: parts.isNotEmpty ? parts[0] : '');
+    final sbCtrl =
+        TextEditingController(text: parts.isNotEmpty ? parts[0] : '');
     final bbCtrl =
         TextEditingController(text: parts.length > 1 ? parts[1] : '');
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('自定义盲注'),
+        title: Text(tr('自定义盲注')),
         content: Row(
           children: [
             Expanded(
               child: TextField(
                 controller: sbCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '小盲'),
+                decoration: InputDecoration(labelText: tr('小盲')),
               ),
             ),
             const SizedBox(width: 10),
@@ -512,7 +513,7 @@ class _HandSetupPageState extends State<HandSetupPage> {
               child: TextField(
                 controller: bbCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '大盲'),
+                decoration: InputDecoration(labelText: tr('大盲')),
               ),
             ),
           ],
@@ -520,11 +521,11 @@ class _HandSetupPageState extends State<HandSetupPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('确定'),
+            child: Text(tr('确定')),
           ),
         ],
       ),

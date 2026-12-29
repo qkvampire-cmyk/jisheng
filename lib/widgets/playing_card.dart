@@ -35,7 +35,8 @@ class PlayingCard extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [Color(0xFF3B6EA5), Color(0xFF234A73)],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.5),
+          border: Border.all(
+              color: Colors.white.withValues(alpha: 0.25), width: 0.5),
         ),
       );
     }
@@ -57,9 +58,8 @@ class PlayingCard extends StatelessWidget {
         ),
       );
     }
-    final color = isRedCard(card)
-        ? const Color(0xFFD32F2F)
-        : const Color(0xFF1F2937);
+    final color =
+        isRedCard(card) ? const Color(0xFFD32F2F) : const Color(0xFF1F2937);
     return Container(
       width: width,
       height: height,

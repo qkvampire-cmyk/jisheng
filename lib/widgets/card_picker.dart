@@ -28,8 +28,7 @@ class CardPickerGrid extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 3),
             child: Row(
               children: [
-                for (final rank in kRanks)
-                  Expanded(child: _cell('$rank$suit')),
+                for (final rank in kRanks) Expanded(child: _cell('$rank$suit')),
               ],
             ),
           ),
@@ -40,9 +39,8 @@ class CardPickerGrid extends StatelessWidget {
   Widget _cell(String card) {
     final isSelected = selected.contains(card);
     final isDisabled = disabled.contains(card) || isSelected;
-    final color = isRedCard(card)
-        ? const Color(0xFFD32F2F)
-        : const Color(0xFF1F2937);
+    final color =
+        isRedCard(card) ? const Color(0xFFD32F2F) : const Color(0xFF1F2937);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: Opacity(

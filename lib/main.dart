@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'l10n/i18n.dart';
+import 'l10n/lang_provider.dart';
+import 'providers/travel_expense_provider.dart';
 import 'providers/poker_provider.dart';
 import 'providers/exchange_provider.dart';
 import 'providers/table_timer_provider.dart';
@@ -45,46 +49,57 @@ class PokerTrackerApp extends StatelessWidget {
           create: (_) => HandHistoryProvider()..load(),
         ),
         ChangeNotifierProvider(create: (_) => PrivacyProvider()),
+        ChangeNotifierProvider(create: (_) => TravelExpenseProvider()),
+        ChangeNotifierProvider(create: (_) => LangProvider()..init()),
       ],
-      child: MaterialApp(
-        title: '积胜',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: AppColors.seed,
-            brightness: Brightness.light,
-          ).copyWith(
-            primary: AppColors.seed,
-            onPrimary: Colors.white,
-            primaryContainer: AppColors.seed,
-            onPrimaryContainer: Colors.white,
-            secondaryContainer: const Color(0xFFE3EBE2),
-            onSecondaryContainer: AppColors.seed,
-          ),
-          scaffoldBackgroundColor: AppColors.pageBg,
-          appBarTheme: AppBarTheme(
-            backgroundColor: AppColors.barTop,
-            foregroundColor: AppColors.barText,
-            elevation: 0,
-            centerTitle: true,
-          ),
-          cardTheme: CardThemeData(
-            color: Colors.white,
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+      child: Consumer<LangProvider>(
+        builder: (context, lang, _) => MaterialApp(
+          title: '积胜',
+          debugShowCheckedModeBanner: false,
+          locale: Locale(lang.lang),
+          supportedLocales: const [Locale('zh'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: ThemeData(
+            useMaterial3: true,
+            colorScheme: ColorScheme.fromSeed(
+              seedColor: AppColors.seed,
+              brightness: Brightness.light,
+            ).copyWith(
+              primary: AppColors.seed,
+              onPrimary: Colors.white,
+              primaryContainer: AppColors.seed,
+              onPrimaryContainer: Colors.white,
+              secondaryContainer: const Color(0xFFE3EBE2),
+              onSecondaryContainer: AppColors.seed,
+            ),
+            scaffoldBackgroundColor: AppColors.pageBg,
+            appBarTheme: AppBarTheme(
+              backgroundColor: AppColors.barTop,
+              foregroundColor: AppColors.barText,
+              elevation: 0,
+              centerTitle: true,
+            ),
+            cardTheme: CardThemeData(
+              color: Colors.white,
+              elevation: 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             ),
           ),
-          inputDecorationTheme: InputDecorationTheme(
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          ),
+          home: const MainPage(),
         ),
-        home: const MainPage(),
       ),
     );
   }
@@ -100,15 +115,15 @@ class MainPage extends StatefulWidget {
 class _MainPageState extends State<MainPage> {
   int _currentIndex = 0;
 
-  final _pages = const [
-    RecordListPage(),
-    StatsPage(),
-    VolatilityPage(),
-    SettingsPage(),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    context.watch<LangProvider>(); // 语言切换时整页重建（tr() 文案即时刷新）
+    final pages = [
+      const RecordListPage(),
+      const StatsPage(),
+      const VolatilityPage(),
+      const SettingsPage(),
+    ];
     final hidden = context.watch<PrivacyProvider>().hidden;
     final showMaskToggle = _currentIndex <= 2;
     return Scaffold(
@@ -119,17 +134,17 @@ class _MainPageState extends State<MainPage> {
             ? null
             : [
                 if (hidden)
-                  const Center(
+                  Center(
                     child: Padding(
                       padding: EdgeInsets.only(right: 2),
                       child: Text(
-                        '已隐藏',
+                        tr('已隐藏'),
                         style: TextStyle(fontSize: 12, color: AppColors.seed),
                       ),
                     ),
                   ),
                 IconButton(
-                  tooltip: hidden ? '显示金额' : '隐藏金额',
+                  tooltip: hidden ? tr('显示金额') : tr('隐藏金额'),
                   icon: Icon(
                     hidden
                         ? Icons.visibility_off_outlined
@@ -141,7 +156,7 @@ class _MainPageState extends State<MainPage> {
                 ),
               ],
       ),
-      body: _pages[_currentIndex],
+      body: pages[_currentIndex],
       floatingActionButton: _currentIndex == 0
           ? SizedBox(
               width: 46,
@@ -162,26 +177,26 @@ class _MainPageState extends State<MainPage> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentIndex,
         onDestinationSelected: (index) => setState(() => _currentIndex = index),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
-            label: '账单',
+            label: tr('账单'),
           ),
           NavigationDestination(
             icon: Icon(Icons.bar_chart_outlined),
             selectedIcon: Icon(Icons.bar_chart),
-            label: '统计',
+            label: tr('统计'),
           ),
           NavigationDestination(
             icon: Icon(Icons.waves_outlined),
             selectedIcon: Icon(Icons.waves),
-            label: '波动',
+            label: tr('波动'),
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
-            label: '设置',
+            label: tr('设置'),
           ),
         ],
       ),
@@ -191,13 +206,13 @@ class _MainPageState extends State<MainPage> {
   String _getAppBarTitle() {
     switch (_currentIndex) {
       case 0:
-        return '账单列表';
+        return tr('账单列表');
       case 1:
-        return '数据统计';
+        return tr('数据统计');
       case 2:
-        return '波动分析';
+        return tr('波动分析');
       case 3:
-        return '设置';
+        return tr('设置');
       default:
         return '积胜';
     }

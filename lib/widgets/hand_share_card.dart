@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../l10n/i18n.dart';
 import '../models/hand_history.dart';
 import '../utils/hand_engine.dart';
 import 'playing_card.dart';
@@ -134,19 +135,19 @@ class HandShareCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
             decoration: BoxDecoration(
-              color: isHero
-                  ? _gold.withValues(alpha: 0.22)
-                  : _panel2,
+              color: isHero ? _gold.withValues(alpha: 0.22) : _panel2,
               borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: isWinner
                     ? _gold
-                    : (isHero ? _gold.withValues(alpha: 0.6) : Colors.transparent),
+                    : (isHero
+                        ? _gold.withValues(alpha: 0.6)
+                        : Colors.transparent),
                 width: isWinner ? 1.2 : 0.8,
               ),
             ),
             child: Text(
-              isHero ? '$seat·我' : seat,
+              isHero ? tr('{seat}·我', {'seat': seat}) : seat,
               style: TextStyle(
                 fontSize: 7.5,
                 fontWeight: FontWeight.w700,
@@ -177,7 +178,7 @@ class HandShareCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '底池 ${fmtBb(state.pot)} BB',
+          tr('底池 {v} BB', {'v': fmtBb(state.pot)}),
           style: const TextStyle(
               fontSize: 11, fontWeight: FontWeight.w700, color: _gold),
         ),
@@ -272,7 +273,8 @@ class HandShareCard extends StatelessWidget {
   List<Widget> _postBlocks() {
     final blocks = <Widget>[];
     if (hand.anteBb > 0) {
-      blocks.add(_smallBlock('ALL', '前注 ${fmtBb(hand.anteBb)} BB', hand.anteBb));
+      blocks.add(_smallBlock(
+          'ALL', tr('前注 {v} BB', {'v': fmtBb(hand.anteBb)}), hand.anteBb));
     }
     if (hand.strBb > 0) {
       blocks.add(_smallBlock('UTG', 'STR ${fmtBb(hand.strBb)} BB', hand.strBb));
@@ -341,7 +343,7 @@ class HandShareCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isHero ? '${r.seat}·我' : r.seat,
+            isHero ? tr('{s}·我', {'s': r.seat}) : r.seat,
             style: TextStyle(
               fontSize: 7,
               fontWeight: FontWeight.w800,
@@ -374,8 +376,7 @@ class HandShareCard extends StatelessWidget {
   Widget _settlement() {
     final winner = _winner;
     final layers = state.potLayers;
-    final winnerPot =
-        winner == null ? 0.0 : winnablePotOf(layers, winner);
+    final winnerPot = winner == null ? 0.0 : winnablePotOf(layers, winner);
     final entries = <MapEntry<String, double>>[];
     for (final s in kPositions) {
       final c = state.contrib[s] ?? 0;
@@ -401,8 +402,8 @@ class HandShareCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '结算',
+          Text(
+            tr('结算'),
             style: TextStyle(
                 fontSize: 10, fontWeight: FontWeight.w800, color: _text),
           ),
@@ -411,7 +412,9 @@ class HandShareCard extends StatelessWidget {
             Text(
               [
                 for (var i = 0; i < layers.length; i++)
-                  '${i == 0 ? '主池' : '边池$i'} ${fmtBb(layers[i].amount)}',
+                  '${i == 0 ? tr('主池') : tr('边池{i}', {
+                          'i': i
+                        })} ${fmtBb(layers[i].amount)}',
               ].join(' · '),
               style: const TextStyle(fontSize: 8.5, color: _sub),
             ),
@@ -423,7 +426,9 @@ class HandShareCard extends StatelessWidget {
               child: Row(
                 children: [
                   Text(
-                    e.key == hand.heroSeat ? '${e.key} · 我' : e.key,
+                    e.key == hand.heroSeat
+                        ? tr('{s} · 我', {'s': e.key})
+                        : e.key,
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.w800,

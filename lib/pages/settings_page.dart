@@ -7,6 +7,10 @@ import 'package:http/http.dart' as http;
 import '../providers/poker_provider.dart';
 import '../providers/exchange_provider.dart';
 import '../providers/bankroll_provider.dart';
+import '../providers/travel_expense_provider.dart';
+import '../l10n/i18n.dart';
+import '../l10n/lang_provider.dart';
+import 'travel_expense_page.dart';
 import '../utils/excel_exporter.dart';
 import '../utils/excel_importer.dart';
 import '../theme/app_colors.dart';
@@ -45,14 +49,14 @@ class _SettingsPageState extends State<SettingsPage> {
     final rate = double.tryParse(_rateController.text);
     if (rate == null || rate < 0.3 || rate > 2.0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('汇率应在 0.3 ~ 2.0 之间（1 HKD 兑多少 CNY）')),
+        SnackBar(content: Text(tr('汇率应在 0.3 ~ 2.0 之间（1 HKD 兑多少 CNY）'))),
       );
       return;
     }
     await context.read<PokerProvider>().setExchangeRate(rate);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('汇率已更新')),
+        SnackBar(content: Text(tr('汇率已更新'))),
       );
     }
   }
@@ -99,14 +103,16 @@ class _SettingsPageState extends State<SettingsPage> {
         await context.read<PokerProvider>().setExchangeRate(displayRate);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('实时汇率已更新：1 HKD = $displayRate CNY')),
+            SnackBar(
+                content: Text(tr('实时汇率已更新：1 HKD = {displayRate} CNY',
+                    {'displayRate': displayRate}))),
           );
         }
       }
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('无法获取实时汇率，请手动填写')),
+          SnackBar(content: Text(tr('无法获取实时汇率，请手动填写'))),
         );
       }
     }
@@ -137,6 +143,8 @@ class _SettingsPageState extends State<SettingsPage> {
       final provider = context.read<PokerProvider>();
       final exProvider = context.read<ExchangeProvider>();
       final brProvider = context.read<BankrollProvider>();
+      final expProvider = context.read<TravelExpenseProvider>();
+      if (expProvider.records.isEmpty) await expProvider.load();
       // 兜底：兑换流水若还没读出来（异步竞态/旧库读取失败），先强制重读一次，
       // 否则会静默导出一张空兑换表（2026-11 用户真实数据因此丢失过一次）
       if (exProvider.records.isEmpty) {
@@ -150,23 +158,31 @@ class _SettingsPageState extends State<SettingsPage> {
         exchangeRecords: exProvider.records,
         bankrollAnchorValue: brProvider.anchorValue,
         bankrollAnchorTime: brProvider.anchorTime,
+        travelExpenses: expProvider.records,
       );
       if (mounted) {
         final warn = exchangeCount == 0
-            ? '\n⚠ 兑换记录 0 条，导出表里是空的'
-                '${exProvider.loadError != null ? '（读取失败：${exProvider.loadError}）' : ''}'
+            ? tr('\n⚠ 兑换记录 0 条，导出表里是空的') +
+                (exProvider.loadError != null
+                    ? tr('（读取失败：{e}）', {'e': exProvider.loadError})
+                    : '')
             : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 5),
-            content: Text('已导出：账单 $recordCount 条、兑换 $exchangeCount 条$warn'),
+            content: Text(tr('已导出：账单 {r} 条、兑换 {x} 条、开销 {e} 条{warn}', {
+              'r': recordCount,
+              'x': exchangeCount,
+              'e': expProvider.records.length,
+              'warn': warn,
+            })),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('导出失败: $e')),
+          SnackBar(content: Text(tr('导出失败: {e}', {'e': e}))),
         );
       }
     } finally {
@@ -187,7 +203,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final file = result.files.single;
     // 非 xlsx 弹窗提示
     if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      _showSnackBar('仅支持 Excel 表格 (.xlsx) 导入');
+      _showSnackBar(tr('仅支持 Excel 表格 (.xlsx) 导入'));
       return;
     }
 
@@ -199,7 +215,7 @@ class _SettingsPageState extends State<SettingsPage> {
       } catch (_) {}
     }
     if (bytes == null || bytes.isEmpty) {
-      _showSnackBar('无法读取文件：没拿到文件内容\n请把文件先保存到手机「下载」目录再选它');
+      _showSnackBar(tr('无法读取文件：没拿到文件内容\n请把文件先保存到手机「下载」目录再选它'));
       return;
     }
 
@@ -208,10 +224,12 @@ class _SettingsPageState extends State<SettingsPage> {
       final provider = context.read<PokerProvider>();
       final exProvider = context.read<ExchangeProvider>();
       final brProvider = context.read<BankrollProvider>();
+      final expProvider = context.read<TravelExpenseProvider>();
       final importResult = await ExcelImporter.importFromBytes(
         bytes,
         provider.records,
         existingExchangeRecords: exProvider.records,
+        existingExpenses: expProvider.records,
       );
 
       if (!mounted) return;
@@ -228,6 +246,9 @@ class _SettingsPageState extends State<SettingsPage> {
       if (importResult.newExchangeRecords.isNotEmpty) {
         await exProvider.addRecords(importResult.newExchangeRecords);
       }
+      if (importResult.newExpenses.isNotEmpty) {
+        await expProvider.addAll(importResult.newExpenses);
+      }
       if (importResult.bankrollAnchorValue != null &&
           importResult.bankrollAnchorTime != null) {
         await brProvider.setAnchor(
@@ -239,7 +260,7 @@ class _SettingsPageState extends State<SettingsPage> {
       // 显示结果
       _showImportResult(importResult);
     } catch (e) {
-      if (mounted) _showErrorDialog('导入异常：$e');
+      if (mounted) _showErrorDialog(tr('导入异常：{e}', {'e': e}));
     } finally {
       if (mounted) setState(() => _importing = false);
     }
@@ -249,28 +270,34 @@ class _SettingsPageState extends State<SettingsPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('导入完成'),
+        title: Text(tr('导入完成')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _resultLine(Icons.check_circle, AppColors.win, '成功',
-                '${result.newRecords.length} 条'),
+            _resultLine(Icons.check_circle, AppColors.win, tr('成功'),
+                tr('{n} 条', {'n': result.newRecords.length})),
             if (result.duplicateCount > 0)
-              _resultLine(Icons.skip_next, AppColors.warn, '跳过重复',
-                  '${result.duplicateCount} 条'),
+              _resultLine(Icons.skip_next, AppColors.warn, tr('跳过重复'),
+                  tr('{n} 条', {'n': result.duplicateCount})),
             if (result.newExchangeRecords.isNotEmpty)
-              _resultLine(Icons.check_circle, AppColors.win, '兑换记录',
-                  '${result.newExchangeRecords.length} 条'),
+              _resultLine(Icons.check_circle, AppColors.win, tr('兑换记录'),
+                  tr('{n} 条', {'n': result.newExchangeRecords.length})),
             if (result.exchangeDuplicateCount > 0)
-              _resultLine(Icons.skip_next, AppColors.warn, '兑换记录跳过重复',
-                  '${result.exchangeDuplicateCount} 条'),
+              _resultLine(Icons.skip_next, AppColors.warn, tr('兑换记录跳过重复'),
+                  tr('{n} 条', {'n': result.exchangeDuplicateCount})),
+            if (result.newExpenses.isNotEmpty)
+              _resultLine(Icons.check_circle, AppColors.win, tr('行程开销'),
+                  tr('{n} 条', {'n': result.newExpenses.length})),
+            if (result.expenseDuplicateCount > 0)
+              _resultLine(Icons.skip_next, AppColors.warn, tr('开销跳过重复'),
+                  tr('{n} 条', {'n': result.expenseDuplicateCount})),
             if (result.bankrollAnchorValue != null)
-              _resultLine(Icons.check_circle, AppColors.win, '资金 BR 基准',
+              _resultLine(Icons.check_circle, AppColors.win, tr('资金 BR 基准'),
                   '${result.bankrollAnchorValue!.toStringAsFixed(0)} HKD'),
             if (result.failedCount > 0)
-              _resultLine(Icons.error_outline, AppColors.loss, '解析失败',
-                  '${result.failedCount} 条'),
+              _resultLine(Icons.error_outline, AppColors.loss, tr('解析失败'),
+                  tr('{n} 条', {'n': result.failedCount})),
             // 兑换表处理情况（诊断依据：找不到表 / 未识别表头 / 识别列 / 成功条数）
             if (result.exchangeInfo != null) ...[
               const SizedBox(height: 10),
@@ -282,7 +309,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
             if (result.failedCount > 0) ...[
               const SizedBox(height: 12),
-              const Text('失败详情：',
+              Text(tr('失败详情：'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               const SizedBox(height: 4),
               Container(
@@ -310,7 +337,7 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确定'),
+            child: Text(tr('确定')),
           ),
         ],
       ),
@@ -338,12 +365,12 @@ class _SettingsPageState extends State<SettingsPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('导入失败'),
+        title: Text(tr('导入失败')),
         content: Text(message, style: const TextStyle(fontSize: 14)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('确定'),
+            child: Text(tr('确定')),
           ),
         ],
       ),
@@ -357,15 +384,59 @@ class _SettingsPageState extends State<SettingsPage> {
   /// 资金 BR 入口的副标题：不显示当前 BR（点进去才看到）
   String _brSubtitle(BuildContext context) {
     final br = context.watch<BankrollProvider>();
-    if (!br.isSet) return '未设置，点击输入当前港币资金';
-    return '点击查看明细';
+    if (!br.isSet) return tr('未设置，点击输入当前港币资金');
+    return tr('点击查看明细');
   }
 
   @override
   Widget build(BuildContext context) {
+    final lang = context.watch<LangProvider>();
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 语言（中 / 英，即时切换，落盘 prefs）
+        Card(
+          elevation: 1,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+            child: Row(
+              children: [
+                const Icon(Icons.translate, size: 18, color: AppColors.seed),
+                const SizedBox(width: 10),
+                Text(tr('语言'),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w500)),
+                const Spacer(),
+                for (final code in const ['zh', 'en'])
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: ChoiceChip(
+                      label: Text(code == 'zh' ? '中文' : 'English',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: lang.lang == code
+                                  ? Colors.white
+                                  : AppColors.textPrimary)),
+                      selected: lang.lang == code,
+                      showCheckmark: false,
+                      selectedColor: AppColors.seed,
+                      backgroundColor: Colors.white,
+                      side: BorderSide(
+                          color: lang.lang == code
+                              ? AppColors.seed
+                              : AppColors.barLine),
+                      visualDensity: VisualDensity.compact,
+                      onSelected: (_) =>
+                          context.read<LangProvider>().setLang(code),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         // 汇率设置
         Card(
           elevation: 1,
@@ -376,13 +447,13 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '汇率设置',
+                Text(
+                  tr('汇率设置'),
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '1 港币 = ? 人民币',
+                  tr('1 港币 = ? 人民币'),
                   style:
                       TextStyle(fontSize: 13, color: AppColors.textSecondary),
                 ),
@@ -394,9 +465,9 @@ class _SettingsPageState extends State<SettingsPage> {
                         controller: _rateController,
                         keyboardType: const TextInputType.numberWithOptions(
                             decimal: true),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: OutlineInputBorder(),
-                          hintText: '输入汇率',
+                          hintText: tr('输入汇率'),
                         ),
                       ),
                     ),
@@ -414,7 +485,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
                             : const Icon(Icons.refresh_outlined),
-                        tooltip: '获取实时汇率',
+                        tooltip: tr('获取实时汇率'),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -422,14 +493,14 @@ class _SettingsPageState extends State<SettingsPage> {
                       height: 48,
                       child: ElevatedButton(
                         onPressed: _saveRate,
-                        child: const Text('保存'),
+                        child: Text(tr('保存')),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '修改汇率会重新换算港币账目的人民币展示结果；港币原始账目不变，人民币记账记录保持原金额。',
+                  tr('修改汇率会重新换算港币账目的人民币展示结果；港币原始账目不变，人民币记账记录保持原金额。'),
                   style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                 ),
               ],
@@ -446,7 +517,7 @@ class _SettingsPageState extends State<SettingsPage> {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_outlined,
                 color: AppColors.seed),
-            title: const Text('资金 BR'),
+            title: Text(tr('资金 BR')),
             subtitle: Text(
               _brSubtitle(context),
               style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
@@ -464,6 +535,31 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 16),
 
+        // 行程开销（独立模块：机票/高铁/酒店…按行程单独核算）
+        Card(
+          elevation: 1,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          child: ListTile(
+            leading: const Icon(Icons.luggage_outlined, color: AppColors.seed),
+            title: Text(tr('行程开销')),
+            subtitle: Text(
+              tr('机票 高铁 酒店 餐饮 · 按行程单独核算'),
+              style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TravelExpensePage(),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 16),
+
         // 数据导出
         Card(
           elevation: 1,
@@ -471,9 +567,9 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.file_download_outlined),
-            title: const Text('导出全部账目为 Excel'),
+            title: Text(tr('导出全部账目为 Excel')),
             subtitle: Text(
-              '分享导出文件',
+              tr('分享导出文件'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             trailing: _exporting
@@ -494,9 +590,9 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.file_upload_outlined),
-            title: const Text('导入 Excel 账目'),
+            title: Text(tr('导入 Excel 账目')),
             subtitle: Text(
-              '仅支持 .xlsx 格式',
+              tr('仅支持 .xlsx 格式'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             trailing: _importing
@@ -517,9 +613,9 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.swap_horiz, color: AppColors.seed),
-            title: const Text('港币存取兑换记录'),
-            subtitle: const Text(
-              '记录取现结汇流水，单独核算汇兑成本',
+            title: Text(tr('港币存取兑换记录')),
+            subtitle: Text(
+              tr('记录取现结汇流水，单独核算汇兑成本'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             trailing: const Icon(Icons.chevron_right),
@@ -542,9 +638,9 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.style_outlined, color: AppColors.seed),
-            title: const Text('牌谱记录'),
-            subtitle: const Text(
-              '一手一手记关键牌 · 可生成牌谱图分享',
+            title: Text(tr('牌谱记录')),
+            subtitle: Text(
+              tr('一手一手记关键牌 · 可生成牌谱图分享'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             trailing: const Icon(Icons.chevron_right),
@@ -552,7 +648,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => const HandListPage(title: '牌谱记录'),
+                  builder: (_) => HandListPage(title: tr('牌谱记录')),
                 ),
               );
             },
@@ -567,9 +663,9 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.grid_on_outlined, color: AppColors.seed),
-            title: const Text('翻前范围计算器'),
-            subtitle: const Text(
-              '13×13 手牌矩阵 · 位置开池表 · A/B 权益',
+            title: Text(tr('翻前范围计算器')),
+            subtitle: Text(
+              tr('13×13 手牌矩阵 · 位置开池表 · A/B 权益'),
               style: TextStyle(fontSize: 12, color: AppColors.textMuted),
             ),
             trailing: const Icon(Icons.chevron_right),

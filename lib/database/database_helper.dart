@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../models/poker_record.dart';
 import '../models/exchange_record.dart';
+import '../models/travel_expense.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -21,7 +22,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 7,
+      version: 8,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -54,12 +55,35 @@ class DatabaseHelper {
     )
   ''';
 
+  /// 行程开销表（v8）：机票/高铁/酒店等出行成本，trip_id 关联行程
+  static const String _travelExpensesSql = '''
+    CREATE TABLE IF NOT EXISTS travel_expenses (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      spent_at INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      amount REAL NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'CNY',
+      trip_id INTEGER,
+      remark TEXT
+    )
+  ''';
+
   /// 打开后自检表结构：把历史上漏建的列补齐。
   /// 旧库靠 onUpgrade 逐版升级，而全新安装只走 onCreate——曾因 onCreate 少了
   /// cny_amount 导致新机（朋友的安卓机）一保存就报 no column named cny_amount。
   Future<void> _onOpen(Database db) async {
     // 牌谱表自检（新装 / 老库都补齐，防表结构漂移）
     await db.execute(_handHistoriesSql);
+    // 行程开销表（v8）
+    await db.execute(_travelExpensesSql);
+    await _ensureColumns(db, 'travel_expenses', const <String, String>{
+      'spent_at': 'INTEGER NOT NULL DEFAULT 0',
+      'category': "TEXT NOT NULL DEFAULT '其他'",
+      'amount': 'REAL NOT NULL DEFAULT 0',
+      'currency': "TEXT NOT NULL DEFAULT 'CNY'",
+      'trip_id': 'INTEGER',
+      'remark': 'TEXT',
+    });
     await _ensureColumns(db, 'poker_records', const <String, String>{
       'cny_amount': 'REAL',
       'table_type': 'TEXT',
@@ -170,6 +194,9 @@ class DatabaseHelper {
 
     // 手牌牌谱表（v6）
     await db.execute(_handHistoriesSql);
+
+    // 行程开销表（v8）
+    await db.execute(_travelExpensesSql);
   }
 
   // ========== 账目记录操作 ==========
@@ -300,6 +327,10 @@ class DatabaseHelper {
         'stacks_json': 'TEXT',
       });
     }
+    if (oldVersion < 8) {
+      // 行程开销表（v8）
+      await db.execute(_travelExpensesSql);
+    }
   }
 
   Future<int> addLocation(String name) async {
@@ -361,12 +392,56 @@ class DatabaseHelper {
     );
   }
 
-  /// 当前最大行程 id（无则 0）
+  /// 当前最大行程 id（无则 0）—— 记录表和开销表一起取 max，
+  /// 防止开销还挂着的旧 trip_id 被重新分配给新行程
   Future<int> maxTripId() async {
     final db = await database;
-    final rows =
-        await db.rawQuery('SELECT MAX(trip_id) AS m FROM poker_records');
+    final rows = await db.rawQuery(
+        'SELECT MAX(m) AS m FROM (SELECT MAX(trip_id) AS m FROM poker_records '
+        'UNION ALL SELECT MAX(trip_id) AS m FROM travel_expenses)');
     return (rows.first['m'] as int?) ?? 0;
+  }
+
+  // ========== 行程开销（travel_expenses）==========
+
+  Future<int> insertExpense(TravelExpense e) async {
+    final db = await database;
+    return await db.insert('travel_expenses', e.toMap()..remove('id'));
+  }
+
+  Future<void> insertExpenses(List<TravelExpense> list) async {
+    if (list.isEmpty) return;
+    final db = await database;
+    final batch = db.batch();
+    for (final e in list) {
+      batch.insert('travel_expenses', e.toMap()..remove('id'));
+    }
+    await batch.commit(continueOnError: false);
+  }
+
+  Future<int> updateExpense(TravelExpense e) async {
+    final db = await database;
+    return await db.update('travel_expenses', e.toMap(),
+        where: 'id = ?', whereArgs: [e.id]);
+  }
+
+  Future<int> deleteExpense(int id) async {
+    final db = await database;
+    return await db.delete('travel_expenses', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<List<TravelExpense>> getAllExpenses() async {
+    final db = await database;
+    final maps =
+        await db.query('travel_expenses', orderBy: 'spent_at DESC, id DESC');
+    return maps.map((m) => TravelExpense.fromMap(m)).toList();
+  }
+
+  /// 行程合并/切分时把开销一起改挂（from → to）
+  Future<int> reassignTripExpenses(int fromTripId, int toTripId) async {
+    final db = await database;
+    return db.update('travel_expenses', {'trip_id': toTripId},
+        where: 'trip_id = ?', whereArgs: [fromTripId]);
   }
 
   // ========== 手牌牌谱（hand_histories）==========

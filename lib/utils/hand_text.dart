@@ -13,12 +13,13 @@ import 'hand_engine.dart';
 
 /// 一个场次下所有已结算牌谱拼成整段文字（草稿不写入）
 String buildHandNotesText(List<HandHistory> hands) {
-  final settled = hands.where((h) => h.hasResult && h.events.isNotEmpty).toList()
-    ..sort((a, b) {
-      final ta = a.createdAt ?? a.playedAt.millisecondsSinceEpoch;
-      final tb = b.createdAt ?? b.playedAt.millisecondsSinceEpoch;
-      return ta.compareTo(tb);
-    });
+  final settled =
+      hands.where((h) => h.hasResult && h.events.isNotEmpty).toList()
+        ..sort((a, b) {
+          final ta = a.createdAt ?? a.playedAt.millisecondsSinceEpoch;
+          final tb = b.createdAt ?? b.playedAt.millisecondsSinceEpoch;
+          return ta.compareTo(tb);
+        });
   if (settled.isEmpty) return '';
   final buf = StringBuffer();
   for (var i = 0; i < settled.length; i++) {
@@ -50,8 +51,7 @@ String handToText(HandHistory h, int index) {
     final board = boardOf(st);
     if (rows.isEmpty && board.isEmpty) continue;
     final label = kStreetLabelsCn[st];
-    final boardStr =
-        board.isEmpty ? '' : ' ${board.map(cardLabel).join(' ')}';
+    final boardStr = board.isEmpty ? '' : ' ${board.map(cardLabel).join(' ')}';
     final parts = <String>[];
     var firstAggressive = true;
     for (final r in rows) {

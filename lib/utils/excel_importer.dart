@@ -2,6 +2,7 @@ import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 import '../models/exchange_record.dart';
 import '../models/poker_record.dart';
+import '../models/travel_expense.dart';
 
 /// 导入结果汇总
 class ImportResult {
@@ -22,6 +23,11 @@ class ImportResult {
   final double? bankrollAnchorValue;
   final DateTime? bankrollAnchorTime;
 
+  /// 行程开销（v8 换机还原）
+  final List<TravelExpense> newExpenses;
+  final int expenseDuplicateCount;
+  final String? expenseInfo;
+
   ImportResult({
     required this.newRecords,
     required this.duplicateCount,
@@ -33,6 +39,9 @@ class ImportResult {
     this.exchangeInfo,
     this.bankrollAnchorValue,
     this.bankrollAnchorTime,
+    this.newExpenses = const [],
+    this.expenseDuplicateCount = 0,
+    this.expenseInfo,
   });
 }
 
@@ -60,6 +69,7 @@ class ExcelImporter {
     List<int> bytes,
     List<PokerRecord> existingRecords, {
     List<ExchangeRecord> existingExchangeRecords = const [],
+    List<TravelExpense> existingExpenses = const [],
   }) async {
     try {
       final excel = Excel.decodeBytes(bytes);
@@ -120,8 +130,10 @@ class ExcelImporter {
 
       // 行程还原：现有最大行程 id 基础上递增分配
       // 同一「行程」标记的记录共用同一 trip_id，未分组/空 = null
-      final maxTripId = existingRecords.fold<int>(
-          0, (m, r) => r.tripId != null && r.tripId! > m ? r.tripId! : m);
+      final maxTripId = [
+        ...existingRecords.map((r) => r.tripId ?? 0),
+        ...existingExpenses.map((e) => e.tripId ?? 0),
+      ].fold<int>(0, (m, v) => v > m ? v : m);
       final tripIdByLabel = <String, int>{};
       var nextTripId = maxTripId + 1;
 
@@ -238,6 +250,84 @@ class ExcelImporter {
         }
       }
 
+      // ===== 行程开销 sheet 解析（v8；老文件没有这张表则忽略）=====
+      // 放在账单表之后解析：行程标签 → trip_id 复用上面已建好的 tripIdByLabel 映射
+      final expenses = <TravelExpense>[];
+      int expenseDupCount = 0;
+      String? expenseInfo;
+      final expEntry = _findExpenseSheet(excel);
+      if (expEntry != null) {
+        final eSheet = expEntry.value;
+        final eHeader = _findHeaderRow(eSheet, _expColumnKeywords);
+        if (eHeader != null) {
+          final eColMap = _matchColumns(eHeader, _expColumnKeywords);
+          final keys = existingExpenses.map((e) => _expDedupKey(e)).toSet();
+          final hIdx = eSheet.rows.indexOf(eHeader);
+          var parsed = 0;
+          for (int i = hIdx + 1; i < eSheet.rows.length; i++) {
+            final row = eSheet.rows[i];
+            if (row.every((c) =>
+                c == null || (c.value?.toString().trim() ?? '').isEmpty)) {
+              continue;
+            }
+            try {
+              final date =
+                  _parseDateTime(_getCellValue(row, eColMap, 'exp_date'));
+              final amount =
+                  _parseDouble(_getCellValue(row, eColMap, 'exp_amount'));
+              if (date == null || amount == null) continue;
+              final catRaw =
+                  (_getCellValue(row, eColMap, 'exp_category')?.toString() ??
+                          '')
+                      .trim();
+              final cat = TravelExpense.categories.contains(catRaw)
+                  ? catRaw
+                  : (catRaw.isEmpty ? '其他' : catRaw);
+              final curRaw =
+                  (_getCellValue(row, eColMap, 'exp_currency')?.toString() ??
+                          '')
+                      .trim()
+                      .toUpperCase();
+              final cur = curRaw == 'HKD' ? 'HKD' : 'CNY';
+              final tripRaw =
+                  (_getCellValue(row, eColMap, 'exp_trip')?.toString() ?? '')
+                      .trim();
+              int? tripId;
+              if (tripRaw.isEmpty) {
+                tripId = null; // 不关联
+              } else if (tripRaw.contains('未分组')) {
+                tripId = 0; // 当前行程
+              } else {
+                tripId = tripIdByLabel.putIfAbsent(tripRaw, () => nextTripId++);
+              }
+              final remarkRaw =
+                  _getCellValue(row, eColMap, 'exp_remark')?.toString().trim();
+              final exp = TravelExpense(
+                spentAt: date,
+                category: cat,
+                amount: amount,
+                currency: cur,
+                tripId: tripId,
+                remark:
+                    (remarkRaw == null || remarkRaw.isEmpty) ? null : remarkRaw,
+              );
+              final key = _expDedupKey(exp);
+              if (keys.contains(key)) {
+                expenseDupCount++;
+                continue;
+              }
+              expenses.add(exp);
+              keys.add(key);
+              parsed++;
+            } catch (_) {
+              // 单行解析失败跳过
+            }
+          }
+          expenseInfo = '开销表「${expEntry.key}」：成功 $parsed 条'
+              '${expenseDupCount > 0 ? '，重复跳过 $expenseDupCount 条' : ''}';
+        }
+      }
+
       return ImportResult(
         newRecords: newRecords,
         duplicateCount: duplicateCount,
@@ -248,6 +338,9 @@ class ExcelImporter {
         exchangeInfo: exchangeInfo,
         bankrollAnchorValue: brAnchorValue,
         bankrollAnchorTime: brAnchorTime,
+        newExpenses: expenses,
+        expenseDuplicateCount: expenseDupCount,
+        expenseInfo: expenseInfo,
       );
     } catch (e) {
       return _error('文件解析失败：$e\n请确认文件是有效的 Excel 表格 (.xlsx) 格式');
@@ -613,6 +706,36 @@ class ExcelImporter {
       }
     }
     return null;
+  }
+
+  // ========== 行程开销 sheet 解析（v8）==========
+
+  static const Map<String, List<String>> _expColumnKeywords = {
+    'exp_date': ['日期', 'date'],
+    'exp_category': ['类别', '分类', 'category', 'type'],
+    'exp_amount': ['金额', 'amount', 'cost'],
+    'exp_currency': ['币种', 'currency'],
+    'exp_trip': ['行程', 'trip'],
+    'exp_remark': ['备注', 'remark', 'note', 'memo'],
+  };
+
+  /// 查找行程开销 sheet（名字含「开销」/「expense」）
+  static MapEntry<String, Sheet>? _findExpenseSheet(Excel excel) {
+    for (final entry in excel.sheets.entries) {
+      final name = entry.key.trim().toLowerCase();
+      if (name.contains('开销') || name.contains('expense')) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  /// 开销去重 key：日期(到分钟) + 类别 + 金额 + 币种 + 行程 + 备注
+  static String _expDedupKey(TravelExpense e) {
+    final t = e.spentAt;
+    final timeStr =
+        '${t.year}-${_pad(t.month)}-${_pad(t.day)} ${_pad(t.hour)}:${_pad(t.minute)}';
+    return '$timeStr|${e.category}|${e.amount}|${e.currency}|${e.tripId}|${e.remark ?? ''}';
   }
 
   /// 查找资金 BR 基准 sheet（按名字含「资金」/「bankroll」/「br」）

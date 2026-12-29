@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../l10n/i18n.dart';
 import 'package:provider/provider.dart';
 import '../models/record_segment.dart';
 import '../providers/privacy_provider.dart';
@@ -19,7 +20,7 @@ Future<List<int>?> showTripPickerDialog(
       builder: (ctx, setState) {
         final hidden = ctx.watch<PrivacyProvider>().hidden;
         return AlertDialog(
-          title: const Text('选择行程'),
+          title: Text(tr('选择行程')),
           contentPadding: const EdgeInsets.symmetric(vertical: 8),
           content: SizedBox(
             width: double.maxFinite,
@@ -31,12 +32,16 @@ Future<List<int>?> showTripPickerDialog(
                     dense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     title: Text(
-                      seg.isUngrouped ? '未分组' : '行程 ${seg.tripNo}',
+                      seg.isUngrouped
+                          ? tr('未分组')
+                          : tr('行程 {n}', {'n': seg.tripNo}),
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w500),
                     ),
                     subtitle: Text(
-                      '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)} · ${seg.days}天 · ${hidden ? '$kMaskedNumber HKD' : '${seg.netHKD >= 0 ? '+' : ''}${seg.netHKD.abs().toStringAsFixed(0)} HKD'}',
+                      '${DateFormat('M/d').format(seg.start)}–${DateFormat('M/d').format(seg.end)}'
+                      ' · ${tr('{n}天', {'n': seg.days})}'
+                      ' · ${hidden ? '$kMaskedNumber HKD' : '${seg.netHKD >= 0 ? '+' : ''}${seg.netHKD.abs().toStringAsFixed(0)} HKD'}',
                       style: const TextStyle(
                           fontSize: 11, color: AppColors.textMuted),
                     ),
@@ -55,13 +60,13 @@ Future<List<int>?> showTripPickerDialog(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('取消'),
+              child: Text(tr('取消')),
             ),
             TextButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.pop(ctx, selected.toList()),
-              child: const Text('确定'),
+              child: Text(tr('确定')),
             ),
           ],
         );

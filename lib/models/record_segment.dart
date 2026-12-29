@@ -22,8 +22,8 @@ class RecordSegment {
 
   /// 打牌天数：段内有记录的不同日历天数（中间休息的日子不计入）
   int get days => records
-      .map((r) => DateTime(
-          r.recordTime.year, r.recordTime.month, r.recordTime.day))
+      .map((r) =>
+          DateTime(r.recordTime.year, r.recordTime.month, r.recordTime.day))
       .toSet()
       .length;
 

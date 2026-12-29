@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../l10n/i18n.dart';
 import 'package:provider/provider.dart';
 import '../models/hand_history.dart';
 import '../providers/hand_history_provider.dart';
@@ -17,13 +18,13 @@ import 'hand_view_page.dart';
 class HandListPage extends StatelessWidget {
   final int? recordId;
   final int? sessionKey;
-  final String title;
+  final String? title;
 
-  const HandListPage({
+  HandListPage({
     super.key,
     this.recordId,
     this.sessionKey,
-    this.title = '牌谱',
+    this.title,
   });
 
   @override
@@ -34,10 +35,11 @@ class HandListPage extends StatelessWidget {
         (recordId == null && timer.isRunning
             ? timer.startTime?.millisecondsSinceEpoch
             : null);
-    final hands = provider.forSession(recordId: recordId, sessionKey: sessionKey);
+    final hands =
+        provider.forSession(recordId: recordId, sessionKey: sessionKey);
 
     return Scaffold(
-      appBar: AppAppBar(title: title),
+      appBar: AppAppBar(title: title ?? tr('牌谱')),
       body: provider.isLoading && hands.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : (provider.loadError != null && hands.isEmpty)
@@ -71,7 +73,7 @@ class HandListPage extends StatelessWidget {
           children: [
             const Icon(Icons.error_outline, size: 56, color: AppColors.loss),
             const SizedBox(height: 12),
-            const Text('牌谱读取失败',
+            Text(tr('牌谱读取失败'),
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
             const SizedBox(height: 6),
             Text(
@@ -82,7 +84,7 @@ class HandListPage extends StatelessWidget {
             const SizedBox(height: 16),
             OutlinedButton(
               onPressed: () => provider.load(),
-              child: const Text('重试'),
+              child: Text(tr('重试')),
             ),
           ],
         ),
@@ -95,18 +97,19 @@ class HandListPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.style_outlined, size: 64, color: AppColors.emptyIcon),
+          const Icon(Icons.style_outlined,
+              size: 64, color: AppColors.emptyIcon),
           const SizedBox(height: 16),
-          const Text('还没有牌谱',
+          Text(tr('还没有牌谱'),
               style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
           const SizedBox(height: 8),
-          const Text('记录一手关键牌，复盘时一眼看清位置和行动',
+          Text(tr('记录一手关键牌，复盘时一眼看清位置和行动'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: () => _newHand(context, effSessionKey),
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('记一手'),
+            label: Text(tr('记一手')),
           ),
         ],
       ),
@@ -139,8 +142,7 @@ class HandListPage extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              HoleCardsView(
-                  cards: h.heroCards, cardWidth: 20, cardHeight: 28),
+              HoleCardsView(cards: h.heroCards, cardWidth: 20, cardHeight: 28),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -170,8 +172,8 @@ class HandListPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: AppColors.warnBorder),
                   ),
-                  child: const Text(
-                    '草稿',
+                  child: Text(
+                    tr('草稿'),
                     style: TextStyle(
                         fontSize: 11,
                         color: AppColors.warn,
@@ -212,16 +214,16 @@ class HandListPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除牌谱？'),
-        content: const Text('删除后无法恢复，确定要删除这手牌吗？'),
+        title: Text(tr('删除牌谱？')),
+        content: Text(tr('删除后无法恢复，确定要删除这手牌吗？')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('删除', style: TextStyle(color: AppColors.loss)),
+            child: Text(tr('删除'), style: TextStyle(color: AppColors.loss)),
           ),
         ],
       ),

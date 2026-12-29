@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/i18n.dart';
 import 'package:intl/intl.dart';
 import '../models/poker_record.dart';
 import '../providers/poker_provider.dart';
@@ -80,7 +81,8 @@ class _RecordEditPageState extends State<RecordEditPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('已扣除休息 ${widget.restMinutes} 分钟，时长按净工时预填'),
+            content:
+                Text(tr('已扣除休息 {n} 分钟，时长按净工时预填', {'n': widget.restMinutes})),
           ),
         );
       });
@@ -96,7 +98,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
       // 优先用上次选的地点，没有则默认威尼斯人
       final defaultLoc = provider.lastLocation.isNotEmpty
           ? provider.lastLocation
-          : '威尼斯人 (Venetian)';
+          : tr('威尼斯人 (Venetian)');
       _selectedLocation =
           locations.contains(defaultLoc) ? defaultLoc : locations.first;
       changed = true;
@@ -164,16 +166,16 @@ class _RecordEditPageState extends State<RecordEditPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('新增地点'),
+        title: Text(tr('新增地点')),
         content: TextField(
           controller: _locationTextController,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '输入赌场名称'),
+          decoration: InputDecoration(hintText: tr('输入赌场名称')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           TextButton(
             onPressed: () async {
@@ -186,7 +188,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
               _locationTextController.clear();
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('添加'),
+            child: Text(tr('添加')),
           ),
         ],
       ),
@@ -198,13 +200,13 @@ class _RecordEditPageState extends State<RecordEditPage> {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedLocation.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请选择场次地点')),
+        SnackBar(content: Text(tr('请选择场次地点'))),
       );
       return;
     }
     if (_selectedBlind.isEmpty && _blindController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请选择或输入盲注级别')),
+        SnackBar(content: Text(tr('请选择或输入盲注级别'))),
       );
       return;
     }
@@ -271,7 +273,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
       if (mounted) {
         setState(() => _saving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存失败：$e')),
+          SnackBar(content: Text(tr('保存失败：{e}', {'e': e}))),
         );
       }
       return;
@@ -295,7 +297,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
 
     return Scaffold(
       appBar: AppAppBar(
-        title: widget.existingRecord == null ? '新增记账' : '编辑记录',
+        title: widget.existingRecord == null ? tr('新增记账') : tr('编辑记录'),
       ),
       body: Form(
         key: _formKey,
@@ -303,7 +305,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
           padding: const EdgeInsets.all(16),
           children: [
             // 记账时间
-            _buildSectionTitle('记账时间'),
+            _buildSectionTitle(tr('记账时间')),
             InkWell(
               onTap: _selectDateTime,
               child: Container(
@@ -330,29 +332,29 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 16),
 
             // 对局时长
-            _buildSectionTitle('对局时长（小时）'),
+            _buildSectionTitle(tr('对局时长（小时）')),
             TextFormField(
               controller: _durationController,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                hintText: '例如 3.5',
+              decoration: InputDecoration(
+                hintText: tr('例如 3.5'),
                 border: OutlineInputBorder(),
-                suffixText: '小时',
+                suffixText: tr('小时'),
               ),
               validator: (v) {
-                if (v == null || v.isEmpty) return '请输入时长';
+                if (v == null || v.isEmpty) return tr('请输入时长');
                 final d = double.tryParse(v);
-                if (d == null || !d.isFinite) return '请输入有效数字';
-                if (d <= 0) return '时长必须大于 0';
-                if (d > 24) return '时长不能超过 24 小时';
+                if (d == null || !d.isFinite) return tr('请输入有效数字');
+                if (d <= 0) return tr('时长必须大于 0');
+                if (d > 24) return tr('时长不能超过 24 小时');
                 return null;
               },
             ),
             const SizedBox(height: 16),
 
             // 场次地点
-            _buildSectionTitle('场次地点'),
+            _buildSectionTitle(tr('场次地点')),
             Row(
               children: [
                 Expanded(
@@ -383,17 +385,17 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 IconButton(
                   onPressed: _showAddLocationDialog,
                   icon: const Icon(Icons.add_circle_outline),
-                  tooltip: '新增地点',
+                  tooltip: tr('新增地点'),
                 ),
               ],
             ),
             const SizedBox(height: 16),
 
             // 币种选择
-            _buildSectionTitle('币种'),
+            _buildSectionTitle(tr('币种')),
             _buildPillSegment(
-              leftLabel: '港币 HKD',
-              rightLabel: '人民币 CNY',
+              leftLabel: tr('港币 HKD'),
+              rightLabel: tr('人民币 CNY'),
               leftSelected: _selectedCurrency == 'HKD',
               rightSelected: _selectedCurrency == 'CNY',
               onLeft: () => setState(() => _selectedCurrency = 'HKD'),
@@ -403,10 +405,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 8),
 
             // 输赢状态
-            _buildSectionTitle('输赢状态'),
+            _buildSectionTitle(tr('输赢状态')),
             _buildPillSegment(
-              leftLabel: '盈利',
-              rightLabel: '亏损',
+              leftLabel: tr('盈利'),
+              rightLabel: tr('亏损'),
               leftSelected: _isProfit,
               rightSelected: !_isProfit,
               onLeft: () => setState(() => _isProfit = true),
@@ -417,7 +419,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 8),
 
             // 盈亏金额
-            _buildSectionTitle('盈亏金额'),
+            _buildSectionTitle(tr('盈亏金额')),
             TextFormField(
               controller: _amountController,
               keyboardType: TextInputType.number,
@@ -427,7 +429,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 fontSize: 18,
               ),
               decoration: InputDecoration(
-                hintText: '输入金额',
+                hintText: tr('输入金额'),
                 border: const OutlineInputBorder(),
                 prefixText: _isProfit ? '+ ' : '- ',
                 prefixStyle: TextStyle(
@@ -438,10 +440,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
               ),
               onChanged: (_) => setState(() {}),
               validator: (v) {
-                if (v == null || v.isEmpty) return '请输入金额';
+                if (v == null || v.isEmpty) return tr('请输入金额');
                 final a = double.tryParse(v.trim());
-                if (a == null || !a.isFinite) return '请输入有效数字';
-                if (a <= 0) return '金额必须大于 0（输赢用上面的按钮切换）';
+                if (a == null || !a.isFinite) return tr('请输入有效数字');
+                if (a <= 0) return tr('金额必须大于 0（输赢用上面的按钮切换）');
                 return null;
               },
             ),
@@ -451,7 +453,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 16),
 
             // 盲注级别
-            _buildSectionTitle('盲注级别（必填）'),
+            _buildSectionTitle(tr('盲注级别（必填）')),
             DropdownButtonFormField<String>(
               value:
                   blindItems.contains(_selectedBlind) ? _selectedBlind : null,
@@ -475,7 +477,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
             TextField(
               controller: _blindController,
               decoration: InputDecoration(
-                hintText: '或手动输入自定义盲注，如 25/50',
+                hintText: tr('或手动输入自定义盲注，如 25/50'),
                 isDense: true,
                 filled: true,
                 fillColor: AppColors.surfaceTint,
@@ -495,12 +497,12 @@ class _RecordEditPageState extends State<RecordEditPage> {
             const SizedBox(height: 16),
 
             // 备注
-            _buildSectionTitle('备注（选填）'),
+            _buildSectionTitle(tr('备注（选填）')),
             TextFormField(
               controller: _remarkController,
               maxLines: 2,
-              decoration: const InputDecoration(
-                hintText: '记录额外信息...',
+              decoration: InputDecoration(
+                hintText: tr('记录额外信息...'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -518,16 +520,16 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 tilePadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
                 childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                title: const Text(
-                  '牌局详情（选填）',
-                  style: TextStyle(
-                      fontSize: 14, color: AppColors.textSecondary),
+                title: Text(
+                  tr('牌局详情（选填）'),
+                  style:
+                      TextStyle(fontSize: 14, color: AppColors.textSecondary),
                 ),
                 leading: const Icon(Icons.sports_esports_outlined,
                     size: 20, color: AppColors.textMuted),
                 children: [
                   // 桌型
-                  _buildSectionTitle('桌型'),
+                  _buildSectionTitle(tr('桌型')),
                   DropdownButtonFormField<String>(
                     value:
                         _selectedTableType.isEmpty ? null : _selectedTableType,
@@ -538,20 +540,20 @@ class _RecordEditPageState extends State<RecordEditPage> {
                           EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     ),
                     items: PokerRecord.tableTypeOptions.map((t) {
-                      return DropdownMenuItem(value: t, child: Text(t));
+                      return DropdownMenuItem(value: t, child: Text(tr(t)));
                     }).toList(),
                     onChanged: (v) =>
                         setState(() => _selectedTableType = v ?? ''),
                   ),
                   const SizedBox(height: 12),
                   // 牌谱备注
-                  _buildSectionTitle('本局关键手牌 / 牌谱'),
+                  _buildSectionTitle(tr('本局关键手牌 / 牌谱')),
                   TextFormField(
                     controller: _handNotesController,
                     maxLines: 4,
                     decoration: InputDecoration(
-                      hintText: '记录本局关键手牌、操作思路...',
-                      helperText: '本场记了手牌牌谱时，这里会自动生成文字牌谱（每次牌谱变动会重写）',
+                      hintText: tr('记录本局关键手牌、操作思路...'),
+                      helperText: tr('本场记了手牌牌谱时，这里会自动生成文字牌谱（每次牌谱变动会重写）'),
                       helperMaxLines: 2,
                       border: const OutlineInputBorder(),
                       contentPadding: const EdgeInsets.all(12),
@@ -577,8 +579,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 ),
                 child: Text(
                   _saving
-                      ? '保存中…'
-                      : (widget.existingRecord == null ? '保存记录' : '更新记录'),
+                      ? tr('保存中…')
+                      : (widget.existingRecord == null
+                          ? tr('保存记录')
+                          : tr('更新记录')),
                   style: const TextStyle(fontSize: 16),
                 ),
               ),
@@ -599,18 +603,20 @@ class _RecordEditPageState extends State<RecordEditPage> {
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Text('确认删除'),
+                        title: Text(tr('确认删除')),
                         content: Text(linkedHands > 0
-                            ? '删除后无法恢复，确定要删除这条记录吗？\n该场的 $linkedHands 手牌谱会保留，转入「全部牌谱」。'
-                            : '删除后无法恢复，确定要删除这条记录吗？'),
+                            ? tr(
+                                '删除后无法恢复，确定要删除这条记录吗？\n该场的 {linkedHands} 手牌谱会保留，转入「全部牌谱」。',
+                                {'linkedHands': linkedHands})
+                            : tr('删除后无法恢复，确定要删除这条记录吗？')),
                         actions: [
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('取消'),
+                            child: Text(tr('取消')),
                           ),
                           TextButton(
                             onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text('删除',
+                            child: Text(tr('删除'),
                                 style: TextStyle(color: AppColors.loss)),
                           ),
                         ],
@@ -626,7 +632,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
                     foregroundColor: AppColors.loss,
                     side: const BorderSide(color: AppColors.loss),
                   ),
-                  child: const Text('删除记录'),
+                  child: Text(tr('删除记录')),
                 ),
               ),
             ],
@@ -653,11 +659,13 @@ class _RecordEditPageState extends State<RecordEditPage> {
       child: ListTile(
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-        leading: const Icon(Icons.style_outlined,
-            size: 20, color: AppColors.seed),
-        title: const Text('手牌牌谱（图）', style: TextStyle(fontSize: 13)),
+        leading:
+            const Icon(Icons.style_outlined, size: 20, color: AppColors.seed),
+        title: Text(tr('手牌牌谱（图）'), style: TextStyle(fontSize: 13)),
         subtitle: Text(
-          list.isEmpty ? '点这里补录本场的手牌牌谱' : '已记 ${list.length} 手 · 点击查看 / 补录',
+          list.isEmpty
+              ? tr('点这里补录本场的手牌牌谱')
+              : tr('已记 {n} 手 · 点击查看 / 补录', {'n': list.length}),
           style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
         ),
         trailing: const Icon(Icons.chevron_right, size: 18),
@@ -666,7 +674,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
             context,
             MaterialPageRoute(
               builder: (_) =>
-                  HandListPage(recordId: rec.id!, title: '本场牌谱'),
+                  HandListPage(recordId: rec.id!, title: tr('本场牌谱')),
             ),
           );
         },

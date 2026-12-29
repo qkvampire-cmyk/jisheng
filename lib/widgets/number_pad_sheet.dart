@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../utils/hand_engine.dart';
+import '../l10n/i18n.dart';
 import '../theme/app_colors.dart';
 
 /// 自绘大数字盘（不弹系统键盘）：0-9 . ⌫ 确定
@@ -146,8 +147,7 @@ class _NumberPadSheetState extends State<_NumberPadSheet> {
                         child: SizedBox(
                           height: 52,
                           child: OutlinedButton(
-                            onPressed:
-                                k.isEmpty ? null : () => _press(k),
+                            onPressed: k.isEmpty ? null : () => _press(k),
                             style: OutlinedButton.styleFrom(
                               padding: EdgeInsets.zero,
                               foregroundColor: AppColors.textPrimary,
@@ -156,8 +156,7 @@ class _NumberPadSheetState extends State<_NumberPadSheet> {
                                   borderRadius: BorderRadius.circular(8)),
                             ),
                             child: k == 'del'
-                                ? const Icon(Icons.backspace_outlined,
-                                    size: 20)
+                                ? const Icon(Icons.backspace_outlined, size: 20)
                                 : Text(k,
                                     style: TextStyle(
                                       fontSize: 20,
@@ -178,7 +177,7 @@ class _NumberPadSheetState extends State<_NumberPadSheet> {
               height: 46,
               child: ElevatedButton(
                 onPressed: _text.isEmpty ? null : _submit,
-                child: const Text('确定', style: TextStyle(fontSize: 16)),
+                child: Text(tr('确定'), style: TextStyle(fontSize: 16)),
               ),
             ),
           ],

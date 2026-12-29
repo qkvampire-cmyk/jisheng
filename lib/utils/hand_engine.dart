@@ -10,6 +10,8 @@
 ///  - result  结算（resultBb = 我的净输赢，winnerSeat / villainCards 选填）
 library;
 
+import '../l10n/i18n.dart';
+
 const List<String> kPositions = [
   'UTG',
   'UTG+1',
@@ -95,7 +97,7 @@ const List<String> kRanks = [
 
 const List<String> kSuits = ['s', 'h', 'd', 'c'];
 
-String positionCn(String seat) => kPositionCn[seat] ?? seat;
+String positionCn(String seat) => tr(kPositionCn[seat] ?? seat);
 
 /// BB 数值格式化：整数不带小数，否则最多 1 位有效小数
 String fmtBb(double v) {
@@ -159,17 +161,17 @@ String cardsToStr(List<String> cards) => cards.join();
 String actionLabelCn(String action, double amount) {
   switch (action) {
     case 'fold':
-      return '弃牌';
+      return tr('弃牌');
     case 'check':
-      return '过牌';
+      return tr('过牌');
     case 'call':
-      return '跟注 ${fmtBb(amount)} BB';
+      return tr('跟注 {v} BB', {'v': fmtBb(amount)});
     case 'bet':
-      return '下注 ${fmtBb(amount)} BB';
+      return tr('下注 {v} BB', {'v': fmtBb(amount)});
     case 'raise':
-      return '加注 ${fmtBb(amount)} BB';
+      return tr('加注 {v} BB', {'v': fmtBb(amount)});
     case 'allin':
-      return '全下 ${fmtBb(amount)} BB';
+      return tr('全下 {v} BB', {'v': fmtBb(amount)});
   }
   return action;
 }
@@ -178,17 +180,17 @@ String actionLabelCn(String action, double amount) {
 String actionShortCn(String action, double amount) {
   switch (action) {
     case 'fold':
-      return '弃';
+      return tr('弃');
     case 'check':
-      return '过';
+      return tr('过');
     case 'call':
-      return '跟${fmtBb(amount)}';
+      return tr('跟{v}', {'v': fmtBb(amount)});
     case 'bet':
-      return '注${fmtBb(amount)}';
+      return tr('注{v}', {'v': fmtBb(amount)});
     case 'raise':
-      return '加到${fmtBb(amount)}';
+      return tr('加到{v}', {'v': fmtBb(amount)});
     case 'allin':
-      return '全下${fmtBb(amount)}';
+      return tr('全下{v}', {'v': fmtBb(amount)});
   }
   return action;
 }
@@ -268,7 +270,8 @@ class HandEvent {
   });
 
   factory HandEvent.action(String seat, String action, [double amount = 0]) {
-    return HandEvent(kind: 'action', seat: seat, action: action, amount: amount);
+    return HandEvent(
+        kind: 'action', seat: seat, action: action, amount: amount);
   }
 
   factory HandEvent.foldAll(List<String> seats) {
@@ -322,10 +325,10 @@ class HandEvent {
       seat: m['seat']?.toString(),
       action: m['action']?.toString(),
       amount: (m['amount'] as num?)?.toDouble(),
-      seats: (m['seats'] as List?)?.map((e) => e.toString()).toList() ??
-          const [],
-      cards: (m['cards'] as List?)?.map((e) => e.toString()).toList() ??
-          const [],
+      seats:
+          (m['seats'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      cards:
+          (m['cards'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       resultBb: (m['resultBb'] as num?)?.toDouble(),
       winnerSeat: m['winnerSeat']?.toString(),
       villainCards:
@@ -502,7 +505,7 @@ class HandState {
 
   String get nextDealLabelCn {
     if (board.isEmpty) return '翻牌';
-    if (board.length == 3) return '转牌';
+    if (board.length == 3) return tr('转牌');
     return '河牌';
   }
 
@@ -700,8 +703,7 @@ HandState replayHand(HandSetup setup, List<HandEvent> events) {
       while (guard++ < 12) {
         final pending = computePending();
         if (pending.isEmpty) break;
-        final aliveBefore =
-            kPositions.where((s) => !folded.contains(s)).length;
+        final aliveBefore = kPositions.where((s) => !folded.contains(s)).length;
         if (aliveBefore <= 1) break;
         // 不替 hero 做决定：轮到 hero 就停
         if (pending.first == setup.heroSeat) break;

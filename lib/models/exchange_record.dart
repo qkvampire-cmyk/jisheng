@@ -10,12 +10,10 @@ enum ExchangeDirection {
 /// 存储/显示用的方向标识
 extension ExchangeDirectionX on ExchangeDirection {
   /// 存库值（也用于 Excel 兼容解析）
-  String get id =>
-      this == ExchangeDirection.cnyToHkd ? 'cny2hkd' : 'hkd2cny';
+  String get id => this == ExchangeDirection.cnyToHkd ? 'cny2hkd' : 'hkd2cny';
 
   /// 显示名（卡片刻度/Excel 方向列）
-  String get label =>
-      this == ExchangeDirection.cnyToHkd ? '人民币→港币' : '港币→人民币';
+  String get label => this == ExchangeDirection.cnyToHkd ? '人民币→港币' : '港币→人民币';
 }
 
 /// 解析方向（数据库旧值/Excel 文本都容忍；认不出默认港币→人民币，老数据都是这个方向）
@@ -126,9 +124,7 @@ class ExchangeRecord {
     final hkd = numOf(map['hkd_cash']);
     final cny = numOf(map['bank_cny']);
     final rateRaw = map['actual_rate'];
-    final rate = rateRaw == null
-        ? (hkd > 0 ? cny / hkd : 0.0)
-        : numOf(rateRaw);
+    final rate = rateRaw == null ? (hkd > 0 ? cny / hkd : 0.0) : numOf(rateRaw);
 
     return ExchangeRecord(
       id: map['id'] as int?,
