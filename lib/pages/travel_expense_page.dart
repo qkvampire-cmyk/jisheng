@@ -273,6 +273,8 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
     for (final seg in segs) {
       final key = seg.tripId ?? 0;
       final items = byTrip[key] ?? const <TravelExpense>[];
+      // 没有开销的行程不出卡（这个模块是花销核算，空行程只会稀释列表）
+      if (items.isEmpty) continue;
       widgets.add(_buildTripBlock(
         title:
             seg.tripId == null ? tr('当前行程') : tr('行程 {n}', {'n': seg.tripNo}),
@@ -377,9 +379,11 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                     ),
                     if (showSettlement)
                       Text(
-                        tr('牌局 {p} · 开销 -{e}', {
+                        tr('牌局 {p} · 开销 {e}', {
                           'p': hidden ? kMaskedNumber : _signed(pokerNet),
-                          'e': hidden ? '' : _fmt(expHkd),
+                          'e': hidden
+                              ? kMaskedNumber
+                              : (items.isEmpty ? '—' : '-${_fmt(expHkd)}'),
                         }),
                         style: const TextStyle(
                             fontSize: 11, color: AppColors.textMuted),

@@ -135,7 +135,7 @@ class ExcelExporter {
         tripLabel = no != null ? '行程$no' : '';
       }
       expSheet.appendRow([
-        TextCellValue(DateFormat('yyyy-MM-dd').format(e.spentAt)),
+        TextCellValue(DateFormat('yyyy-MM-dd HH:mm').format(e.spentAt)),
         TextCellValue(e.category),
         DoubleCellValue(e.amount),
         TextCellValue(e.currency),

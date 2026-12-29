@@ -394,49 +394,6 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 语言（中 / 英，即时切换，落盘 prefs）
-        Card(
-          elevation: 1,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-            child: Row(
-              children: [
-                const Icon(Icons.translate, size: 18, color: AppColors.seed),
-                const SizedBox(width: 10),
-                Text(tr('语言'),
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w500)),
-                const Spacer(),
-                for (final code in const ['zh', 'en'])
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: ChoiceChip(
-                      label: Text(code == 'zh' ? '中文' : 'English',
-                          style: TextStyle(
-                              fontSize: 12.5,
-                              color: lang.lang == code
-                                  ? Colors.white
-                                  : AppColors.textPrimary)),
-                      selected: lang.lang == code,
-                      showCheckmark: false,
-                      selectedColor: AppColors.seed,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                          color: lang.lang == code
-                              ? AppColors.seed
-                              : AppColors.barLine),
-                      visualDensity: VisualDensity.compact,
-                      onSelected: (_) =>
-                          context.read<LangProvider>().setLang(code),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
         // 汇率设置
         Card(
           elevation: 1,
@@ -681,12 +638,40 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
         const SizedBox(height: 24),
 
-        // 关于
+        // 关于 + 语言切换（不常用，放页脚一行，不占版面）
         const Center(
           child: Text(
             '积胜 · Elite · by VICQ',
             style: TextStyle(fontSize: 12, color: AppColors.textMuted),
           ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.language, size: 13, color: AppColors.textMuted),
+            const SizedBox(width: 2),
+            for (final code in const ['zh', 'en'])
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => context.read<LangProvider>().setLang(code),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    code == 'zh' ? '中文' : 'English',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: lang.lang == code
+                          ? AppColors.seed
+                          : AppColors.textMuted,
+                      fontWeight:
+                          lang.lang == code ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ],
     );

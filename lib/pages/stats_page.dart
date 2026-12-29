@@ -17,6 +17,8 @@ class StatsPage extends StatelessWidget {
     final provider = context.watch<PokerProvider>();
     final hidden = context.watch<PrivacyProvider>().hidden;
     final filteredRecords = provider.filteredRecords;
+    final weekdayStats = provider.statsByWeekday(filteredRecords);
+    final monthStats = provider.statsByMonth(filteredRecords);
 
     return Column(
       children: [
@@ -53,30 +55,34 @@ class StatsPage extends StatelessWidget {
                     _buildExtremesCard(
                         provider, filteredRecords, context, hidden),
                     const SizedBox(height: 16),
-                    _buildSliceCard(
+                    _SliceCard(
                       title: tr('各场地盈亏（港币）'),
                       stats: provider.statsByLocation(filteredRecords),
                       hidden: hidden,
                     ),
                     const SizedBox(height: 16),
-                    _buildSliceCard(
+                    _SliceCard(
                       title: tr('按盲注级别'),
                       stats: provider.statsByBlind(filteredRecords),
                       hidden: hidden,
                     ),
                     const SizedBox(height: 16),
-                    _buildSliceCard(
+                    _SliceCard(
                       title: tr('按星期'),
-                      stats: provider.statsByWeekday(filteredRecords),
+                      stats: weekdayStats,
                       hidden: hidden,
                       labelOf: (label) => tr(label),
+                      collapsible: true,
+                      summary: _weekdaySummary(weekdayStats, hidden),
                     ),
                     const SizedBox(height: 16),
-                    _buildSliceCard(
+                    _SliceCard(
                       title: tr('按月'),
-                      stats: provider.statsByMonth(filteredRecords),
+                      stats: monthStats,
                       hidden: hidden,
                       showCumulative: true,
+                      collapsible: true,
+                      summary: tr('共 {n} 个月', {'n': monthStats.length}),
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -84,6 +90,22 @@ class StatsPage extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// 折叠时显示的一行摘要：最赚/最亏；遮罩开启时不泄露方向，只给天数
+  String _weekdaySummary(List<SliceStat> stats, bool hidden) {
+    if (stats.isEmpty) return '';
+    if (hidden) return tr('{n} 天', {'n': stats.length});
+    var best = stats.first;
+    var worst = stats.first;
+    for (final s in stats) {
+      if (s.hkd > best.hkd) best = s;
+      if (s.hkd < worst.hkd) worst = s;
+    }
+    return tr('最赚 {a} · 最亏 {b}', {
+      'a': tr(best.label),
+      'b': tr(worst.label),
+    });
   }
 
   Widget _buildSummaryCard(PokerProvider provider, List<PokerRecord> records) {
@@ -197,7 +219,7 @@ class StatsPage extends StatelessWidget {
                   hidden
                       ? '$kMaskedNumber CNY'
                       : '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: AppColors.textSecondary,
@@ -329,16 +351,141 @@ class StatsPage extends StatelessWidget {
     );
   }
 
-  /// 切片卡（按场地 / 级别 / 星期 / 月份）：每行 = 标签 + 场次时长 + 盈亏 + BB/h + 比例条
-  Widget _buildSliceCard({
-    required String title,
-    required List<SliceStat> stats,
-    required bool hidden,
-    bool showCumulative = false,
-    String Function(String label)? labelOf,
-  }) {
+  Widget _buildStatItem(String label, String value, {Color? color}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: color ?? AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 切片卡（按场地 / 级别 / 星期 / 月份）
+///
+/// 每行 = 标签 + 盈亏 / 副行（场次·时长，按月卡多一个累计）+ BB/h / 底部分比条
+/// 可折叠：默认收起，标题行右侧给一行摘要 + 箭头（星期/月份用）
+class _SliceCard extends StatefulWidget {
+  final String title;
+  final List<SliceStat> stats;
+  final bool hidden;
+  final bool showCumulative;
+  final String Function(String label)? labelOf;
+  final bool collapsible;
+  final String? summary;
+
+  const _SliceCard({
+    required this.title,
+    required this.stats,
+    required this.hidden,
+    this.showCumulative = false,
+    this.labelOf,
+    this.collapsible = false,
+    this.summary,
+  });
+
+  @override
+  State<_SliceCard> createState() => _SliceCardState();
+}
+
+class _SliceCardState extends State<_SliceCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = widget.stats;
     if (stats.isEmpty) return const SizedBox.shrink();
 
+    if (widget.collapsible) {
+      return Card(
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 10, 13),
+                child: Row(
+                  children: [
+                    Text(
+                      widget.title,
+                      style: const TextStyle(
+                          fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 8),
+                    if ((widget.summary ?? '').isNotEmpty)
+                      Expanded(
+                        child: Text(
+                          widget.summary!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 11.5, color: AppColors.textMuted),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    AnimatedRotation(
+                      turns: _open ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 180),
+                      child: const Icon(Icons.expand_more,
+                          size: 20, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: _open
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Column(children: _buildRows()),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Card(
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            ..._buildRows(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _buildRows() {
+    final stats = widget.stats;
     var maxAbs = 0.0;
     for (final s in stats) {
       final v = s.hkd.abs();
@@ -349,7 +496,7 @@ class StatsPage extends StatelessWidget {
     final rows = <Widget>[];
     for (final s in stats) {
       cum += s.hkd;
-      final label = labelOf == null ? s.label : labelOf(s.label);
+      final label = widget.labelOf == null ? s.label : widget.labelOf!(s.label);
       final isPos = s.hkd > 0;
       final isNeg = s.hkd < 0;
       final sign = isPos ? '+' : (isNeg ? '-' : '');
@@ -373,13 +520,13 @@ class StatsPage extends StatelessWidget {
                       style: const TextStyle(fontSize: 13)),
                 ),
                 Text(
-                  hidden
+                  widget.hidden
                       ? kMaskedNumber
                       : '$sign${s.hkd.abs().toStringAsFixed(0)}',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: hidden
+                    color: widget.hidden
                         ? AppColors.textSecondary
                         : (isPos
                             ? AppColors.win
@@ -397,7 +544,7 @@ class StatsPage extends StatelessWidget {
                 Text(sub,
                     style: const TextStyle(
                         fontSize: 10.5, color: AppColors.textMuted)),
-                if (showCumulative) ...[
+                if (widget.showCumulative) ...[
                   Text(
                     ' · ${tr('累计 {v}', {
                           'v':
@@ -409,13 +556,13 @@ class StatsPage extends StatelessWidget {
                 ],
                 const Spacer(),
                 Text(
-                  hidden ? kMaskedNumber : bbText,
+                  widget.hidden ? kMaskedNumber : bbText,
                   style: const TextStyle(
                       fontSize: 10.5, color: AppColors.textMuted),
                 ),
               ],
             ),
-            if (!hidden) ...[
+            if (!widget.hidden) ...[
               const SizedBox(height: 5),
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
@@ -443,43 +590,6 @@ class StatsPage extends StatelessWidget {
         ),
       ));
     }
-
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            ...rows,
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatItem(String label, String value, {Color? color}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-            color: color ?? AppColors.textPrimary,
-          ),
-        ),
-      ],
-    );
+    return rows;
   }
 }

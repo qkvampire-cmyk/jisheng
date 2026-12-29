@@ -1,6 +1,10 @@
 /// 英文文案表：key = 中文原文（或 `{占位}` 模板），value = 英文。
 /// 未收录的 key 会回落显示中文。
 const Map<String, String> kEnStrings = <String, String>{
+  '牌局 {p} · 开销 {e}': 'Poker {p} · expenses {e}',
+  '最赚 {a} · 最亏 {b}': 'Best {a} · worst {b}',
+  '共 {n} 个月': '{n} months',
+  '{n} 天': '{n} days',
   '已导出：账单 {r} 条、兑换 {x} 条、开销 {e} 条{warn}':
       'Exported: {r} sessions, {x} exchanges, {e} expenses{warn}',
   '    手续费 {v} {c}': '    Fee {v} {c}',
