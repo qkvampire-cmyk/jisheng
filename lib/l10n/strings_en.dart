@@ -1,6 +1,8 @@
 /// 英文文案表：key = 中文原文（或 `{占位}` 模板），value = 英文。
 /// 未收录的 key 会回落显示中文。
 const Map<String, String> kEnStrings = <String, String>{
+  '已导出：账单 {r} 条、兑换 {x} 条、开销 {e} 条{warn}':
+      'Exported: {r} sessions, {x} exchanges, {e} expenses{warn}',
   '    手续费 {v} {c}': '    Fee {v} {c}',
   ' · 另有 {n} 场无法计入已跳过（盲注无法解析或时长≤0）':
       ' · {n} sessions skipped (unreadable blinds or duration 0)',
