@@ -58,8 +58,6 @@ class _RecordListPageState extends State<RecordListPage> {
                   ? _buildEmptyState(provider)
                   : _buildList(provider, segments),
         ),
-        if (segments.isNotEmpty)
-          _buildBottomSummary(provider, _allRecords(segments), hidden),
       ],
     );
   }
@@ -112,7 +110,7 @@ class _RecordListPageState extends State<RecordListPage> {
     }
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
       children: children,
     );
   }
@@ -196,49 +194,6 @@ class _RecordListPageState extends State<RecordListPage> {
           const SizedBox(height: 8),
           Text(filtered ? tr('试试切换场地或时间范围') : tr('点击右下角 + 号添加第一条记录'),
               style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomSummary(
-      PokerProvider provider, List<PokerRecord> records, bool hidden) {
-    final netHKD = provider.totalNetProfitHKD(records);
-    final hkdColor = hidden
-        ? AppColors.textSecondary
-        : (netHKD > 0
-            ? AppColors.mint
-            : (netHKD < 0 ? AppColors.coral : AppColors.textSecondary));
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceTint,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Row(
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(tr('净盈亏'),
-                  style: const TextStyle(
-                      fontSize: 11, color: AppColors.textMuted)),
-              const SizedBox(height: 2),
-              Text(
-                hidden
-                    ? '$kMaskedNumber HKD'
-                    : '${netHKD >= 0 ? '+' : '-'}${netHKD.abs().toStringAsFixed(0)} HKD',
-                style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: hkdColor,
-                    fontFeatures: AppColors.tabular),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -361,7 +316,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                           );
                         },
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

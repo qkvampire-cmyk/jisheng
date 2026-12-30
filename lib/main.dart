@@ -224,8 +224,8 @@ class _MainPageState extends State<MainPage> {
       body: pages[_currentIndex],
       floatingActionButton: _currentIndex == 0
           ? SizedBox(
-              width: 46,
-              height: 46,
+              width: 50,
+              height: 50,
               child: FloatingActionButton(
                 backgroundColor: AppColors.mint,
                 foregroundColor: const Color(0xFF04150E),
