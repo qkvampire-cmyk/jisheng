@@ -238,7 +238,7 @@ class _TravelExpenseEditPageState extends State<TravelExpenseEditPage> {
                           showCheckmark: false,
                           side: BorderSide(
                               color: sel ? AppColors.seed : AppColors.barLine),
-                          backgroundColor: Colors.white,
+                          backgroundColor: AppColors.cardBg,
                         ),
                       );
                     }).toList(),
@@ -280,7 +280,7 @@ class _TravelExpenseEditPageState extends State<TravelExpenseEditPage> {
                         showCheckmark: false,
                         side: BorderSide(
                             color: sel ? AppColors.seed : AppColors.barLine),
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppColors.cardBg,
                       );
                     }).toList(),
                   ),

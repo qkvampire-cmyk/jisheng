@@ -174,8 +174,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Container(
-                    height: 1, color: Colors.black.withValues(alpha: 0.1)),
+                Container(height: 1, color: AppColors.hairline),
                 const SizedBox(height: 8),
                 Text(tr('共 {n} 笔', {'n': count}),
                     style: const TextStyle(

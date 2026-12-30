@@ -32,7 +32,7 @@ class AppAppBar extends StatelessWidget implements PreferredSizeWidget {
       elevation: 0,
       backgroundColor: AppColors.barTop,
       foregroundColor: AppColors.barText,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
       title: Text(
         title,
         style: const TextStyle(

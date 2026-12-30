@@ -13,7 +13,7 @@ Future<double?> showNumberPad(
 }) {
   return showModalBottomSheet<double>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.cardBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),

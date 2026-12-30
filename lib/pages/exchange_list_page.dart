@@ -650,7 +650,7 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
                   padding:
                       const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.cardBg,
                     border: Border.all(
                         color: Theme.of(context).colorScheme.outline),
                     borderRadius: BorderRadius.circular(8),
@@ -848,7 +848,7 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? Colors.white : Colors.black87,
+            color: selected ? Colors.white : AppColors.textPrimary,
           ),
         ),
       ),

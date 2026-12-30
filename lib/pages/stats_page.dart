@@ -16,7 +16,7 @@ class StatsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
     final hidden = context.watch<PrivacyProvider>().hidden;
-    final filteredRecords = provider.filteredRecords;
+    final filteredRecords = provider.timeFilteredRecords;
     final weekdayStats = provider.statsByWeekday(filteredRecords);
     final monthStats = provider.statsByMonth(filteredRecords);
 
@@ -119,7 +119,7 @@ class StatsPage extends StatelessWidget {
         decided > 0 ? (profitCount / decided * 100).toStringAsFixed(1) : '0';
 
     return Card(
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -174,7 +174,7 @@ class StatsPage extends StatelessWidget {
     final sign = isWin ? '+' : (isLoss ? '-' : '');
 
     return Card(
-      elevation: 1,
+      elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       clipBehavior: Clip.antiAlias,
@@ -227,10 +227,7 @@ class StatsPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                Container(
-                  height: 1,
-                  color: Colors.black.withValues(alpha: 0.1),
-                ),
+                Container(height: 1, color: AppColors.hairline),
                 const SizedBox(height: 10),
                 Text(
                   tr('累计 {n} 场 · 胜率 {r}%', {'n': totalSessions, 'r': winRate}),
@@ -261,7 +258,7 @@ class StatsPage extends StatelessWidget {
           .compareTo(b.getAmountIn('HKD', provider.exchangeRate)));
 
     return Card(
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -408,7 +405,7 @@ class _SliceCardState extends State<_SliceCard> {
 
     if (widget.collapsible) {
       return Card(
-        elevation: 1,
+        elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -465,7 +462,7 @@ class _SliceCardState extends State<_SliceCard> {
     }
 
     return Card(
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

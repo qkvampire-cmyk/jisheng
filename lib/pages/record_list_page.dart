@@ -39,7 +39,17 @@ class _RecordListPageState extends State<RecordListPage> {
 
     return Column(
       children: [
-        TimeRangeFilterBar(label: tr('时间范围：'), provider: provider),
+        if (provider.records.isNotEmpty)
+          _NetHeroCard(
+            provider: provider,
+            records: _allRecords(segments),
+            hidden: hidden,
+          ),
+        TimeRangeFilterBar(
+          label: tr('时间范围：'),
+          provider: provider,
+          showLocationFilter: true,
+        ),
         const _TableTimerBar(),
         Expanded(
           child: provider.isLoading
@@ -187,68 +197,39 @@ class _RecordListPageState extends State<RecordListPage> {
 
   Widget _buildBottomSummary(
       PokerProvider provider, List<PokerRecord> records, bool hidden) {
-    final sessions = provider.totalSessions(records);
     final netHKD = provider.totalNetProfitHKD(records);
-    final netCNY = provider.totalNetProfitCNY(records);
     final hkdColor = hidden
         ? AppColors.textSecondary
-        : (netHKD >= 0 ? AppColors.win : AppColors.loss);
-    final cnyColor = hidden
-        ? AppColors.textSecondary
-        : (netCNY >= 0 ? AppColors.win : AppColors.loss);
+        : (netHKD >= 0 ? AppColors.mint : AppColors.coral);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
         color: AppColors.surfaceTint,
-        border: Border(top: BorderSide(color: AppColors.hairline)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       child: Row(
         children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(tr('本区间 {sessions} 场', {'sessions': sessions}),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('净盈亏'),
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w500)),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    hidden
-                        ? '$kMaskedNumber HKD'
-                        : '${netHKD >= 0 ? '+' : ''}${netHKD.toStringAsFixed(0)} HKD',
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: hkdColor,
-                        fontFeatures: AppColors.tabular),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    hidden
-                        ? '$kMaskedNumber CNY'
-                        : '${netCNY >= 0 ? '+' : ''}${netCNY.toStringAsFixed(0)} CNY',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: cnyColor,
-                        fontFeatures: AppColors.tabular),
-                  ),
-                ),
-              ],
-            ),
+                      fontSize: 11, color: AppColors.textMuted)),
+              const SizedBox(height: 2),
+              Text(
+                hidden
+                    ? '$kMaskedNumber HKD'
+                    : '${netHKD >= 0 ? '+' : '-'}${netHKD.abs().toStringAsFixed(0)} HKD',
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: hkdColor,
+                    fontFeatures: AppColors.tabular),
+              ),
+            ],
           ),
         ],
       ),
@@ -346,77 +327,94 @@ class _DragTargetCardState extends State<_DragTargetCard> {
         return Column(
           children: [
             if (dragging && _hoverUp) const _InsertIndicator(),
-            Card(
-              key: _cardKey,
-              elevation: 1,
-              margin: EdgeInsets.zero,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => RecordEditPage(existingRecord: record),
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${DateFormat('yyyy-MM-dd HH:mm').format(record.recordTime)} · ${record.duration.toStringAsFixed(1)}h',
-                              style: TextStyle(
-                                  fontSize: 14, color: AppColors.textSecondary),
-                              overflow: TextOverflow.ellipsis,
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _TimelineRail(isProfit: isProfit),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Card(
+                      key: _cardKey,
+                      elevation: 1,
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: const BorderSide(color: AppColors.cardBorder)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  RecordEditPage(existingRecord: record),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${record.location} · ${record.blindLevel}',
-                              style: TextStyle(
-                                  fontSize: 12, color: AppColors.textMuted),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${DateFormat('yyyy-MM-dd HH:mm').format(record.recordTime)} · ${record.duration.toStringAsFixed(1)}h',
+                                      style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${record.location} · ${record.blindLevel}',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textMuted),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    hidden
+                                        ? '$kMaskedNumber HKD'
+                                        : '${isProfit ? '+' : '-'}${hkdAmount.abs().toStringAsFixed(0)} HKD',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: hidden
+                                          ? AppColors.textSecondary
+                                          : color,
+                                      fontFeatures: AppColors.tabular,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    hidden
+                                        ? '$kMaskedNumber CNY'
+                                        : '${isProfit ? '+' : '-'}${cnyAmount.abs().toStringAsFixed(0)} CNY',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textMuted,
+                                        fontFeatures: AppColors.tabular),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            hidden
-                                ? '$kMaskedNumber HKD'
-                                : '${isProfit ? '+' : '-'}${hkdAmount.abs().toStringAsFixed(0)} HKD',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: hidden ? AppColors.textSecondary : color,
-                              fontFeatures: AppColors.tabular,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            hidden
-                                ? '$kMaskedNumber CNY'
-                                : '${isProfit ? '+' : '-'}${cnyAmount.abs().toStringAsFixed(0)} CNY',
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                                fontFeatures: AppColors.tabular),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
             if (dragging && _hoverDown) const _InsertIndicator(),
@@ -439,20 +437,21 @@ class _TripEndedBar extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 2),
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: AppColors.seed.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(6),
+        color: AppColors.surfaceTint,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.cardBorder),
       ),
       child: Row(
         children: [
-          Icon(Icons.flag_outlined, size: 13, color: AppColors.seed),
+          const Icon(Icons.flag_outlined, size: 13, color: AppColors.gold),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
               tr('行程已结束 · 新记录将开启新行程'),
-              style: TextStyle(
+              style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.seed),
+                  color: AppColors.gold),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -480,20 +479,41 @@ class _InsertGap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 12,
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: InkWell(
-          onTap: onInsert,
-          borderRadius: BorderRadius.circular(4),
-          child: Container(
-            width: 24,
-            height: 12,
-            alignment: Alignment.center,
-            child: Icon(Icons.add,
-                size: 12, color: AppColors.textMuted.withValues(alpha: 0.55)),
+      height: 16,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 22,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 1, color: AppColors.hairline),
+                ),
+                InkWell(
+                  onTap: onInsert,
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.pageBg,
+                      border: Border.all(color: AppColors.hairline),
+                    ),
+                    child: Icon(Icons.add,
+                        size: 10,
+                        color: AppColors.textMuted.withValues(alpha: 0.8)),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+          const Spacer(),
+        ],
       ),
     );
   }
@@ -528,11 +548,12 @@ class _BreakBar extends StatelessWidget {
     final isUngrouped = seg.isUngrouped;
 
     return Container(
-      height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: 30,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
-        color: isUngrouped ? AppColors.surfaceTint : AppColors.chipOuter,
-        borderRadius: BorderRadius.circular(6),
+        border: Border(
+          top: BorderSide(color: AppColors.gold.withValues(alpha: 0.28)),
+        ),
         boxShadow: floating
             ? [
                 BoxShadow(
@@ -545,6 +566,13 @@ class _BreakBar extends StatelessWidget {
       ),
       child: Row(
         children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(
+                color: AppColors.gold, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
           Icon(
             lineAnchorId == null ? Icons.more_horiz : Icons.drag_indicator,
             size: 14,
@@ -565,6 +593,9 @@ class _BreakBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          Text(tr('小计'),
+              style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          const SizedBox(width: 4),
           Text(
             hidden
                 ? '$kMaskedNumber HKD'
@@ -675,17 +706,15 @@ class _TableTimerBarState extends State<_TableTimerBar> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
       child: SizedBox(
         width: double.infinity,
-        height: 36,
+        height: 40,
         child: OutlinedButton.icon(
           onPressed: () => context.read<TableTimerProvider>().start(),
           icon: const Icon(Icons.timer_outlined, size: 18),
           label: Text(tr('打卡'), style: TextStyle(fontSize: 14)),
           style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.seed,
-            side: BorderSide(color: AppColors.seed.withValues(alpha: 0.4)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
+            foregroundColor: AppColors.gold,
+            side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45)),
+            shape: const StadiumBorder(),
           ),
         ),
       ),
@@ -700,16 +729,17 @@ class _TableTimerBarState extends State<_TableTimerBar> {
     final hh = d.inHours.toString().padLeft(2, '0');
     final mm = (d.inMinutes % 60).toString().padLeft(2, '0');
     final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
-    final bg = paused ? AppColors.barTop : AppColors.seed;
-    final fg = paused ? AppColors.barText : Colors.white;
-    final sub = fg.withValues(alpha: 0.75);
+    final bg = paused ? AppColors.surfaceTint : AppColors.cardBg;
+    final fg = paused ? AppColors.textSecondary : AppColors.mint;
+    final sub = AppColors.textMuted;
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: [
@@ -735,7 +765,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                     '$hh:$mm:$ss',
                     style: TextStyle(
                       color: fg,
-                      fontSize: 17,
+                      fontSize: 20,
                       fontWeight: FontWeight.w600,
                       fontFeatures: AppColors.tabular,
                     ),
@@ -769,13 +799,11 @@ class _TableTimerBarState extends State<_TableTimerBar> {
                   ? () => context.read<TableTimerProvider>().resume()
                   : () => context.read<TableTimerProvider>().pause(),
               style: OutlinedButton.styleFrom(
-                foregroundColor: fg,
-                side: BorderSide(color: fg.withValues(alpha: 0.5)),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                minimumSize: const Size(0, 36),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
-                ),
+                foregroundColor: AppColors.gold,
+                side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45)),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                minimumSize: const Size(0, 34),
+                shape: const StadiumBorder(),
                 textStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
               ),
@@ -788,10 +816,11 @@ class _TableTimerBarState extends State<_TableTimerBar> {
             child: FilledButton(
               onPressed: () => _finish(context),
               style: FilledButton.styleFrom(
-                backgroundColor: paused ? AppColors.seed : Colors.white,
-                foregroundColor: paused ? Colors.white : AppColors.seed,
-                padding: const EdgeInsets.symmetric(horizontal: 13),
-                minimumSize: const Size(0, 36),
+                backgroundColor: paused ? AppColors.gold : AppColors.mint,
+                foregroundColor: const Color(0xFF04150E),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                minimumSize: const Size(0, 34),
+                shape: const StadiumBorder(),
                 textStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
@@ -868,5 +897,184 @@ class _TableTimerBarState extends State<_TableTimerBar> {
         ),
       );
     }
+  }
+}
+
+/// 顶部 Hero 卡：累计净盈亏（HKD）+ 折合人民币 + 三指标（场次 / 时长 / 胜率）
+class _NetHeroCard extends StatelessWidget {
+  final PokerProvider provider;
+  final List<PokerRecord> records;
+  final bool hidden;
+
+  const _NetHeroCard({
+    required this.provider,
+    required this.records,
+    required this.hidden,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final netHKD = provider.totalNetProfitHKD(records);
+    final netCNY = provider.totalNetProfitCNY(records);
+    final sessions = provider.totalSessions(records);
+    final hours = provider.totalDuration(records);
+    final profit = provider.profitSessions(records);
+    final decided = profit + provider.lossSessions(records);
+    final winRate =
+        decided > 0 ? (profit / decided * 100).toStringAsFixed(1) : '0';
+    final isWin = netHKD > 0;
+    final isLoss = netHKD < 0;
+    final sign = isWin ? '+' : (isLoss ? '-' : '');
+    final amountColor = hidden
+        ? AppColors.textSecondary
+        : (isWin
+            ? AppColors.mint
+            : (isLoss ? AppColors.coral : AppColors.textSecondary));
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        gradient: AppColors.heroGradient,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: const BoxDecoration(
+                    color: AppColors.gold, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 8),
+              Text(tr('累计净盈亏'),
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: const Text('HKD',
+                    style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.gold)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              hidden
+                  ? kMaskedNumber
+                  : '$sign${netHKD.abs().toStringAsFixed(0)}',
+              style: TextStyle(
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                color: amountColor,
+                fontFeatures: AppColors.tabular,
+                height: 1.08,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            hidden
+                ? '$kMaskedNumber CNY'
+                : tr('折合人民币 {v}', {'v': '¥${netCNY.abs().toStringAsFixed(0)}'}),
+            style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textMuted,
+                fontFeatures: AppColors.tabular),
+          ),
+          const SizedBox(height: 10),
+          Container(height: 1, color: AppColors.hairline),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _stat(tr('本区间'), tr('{n} 场', {'n': sessions})),
+              _divider(),
+              _stat(tr('总时长'), '${hours.toStringAsFixed(1)}h'),
+              _divider(),
+              _stat(tr('胜率'), '$winRate%'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() =>
+      Container(width: 1, height: 26, color: AppColors.hairline);
+
+  Widget _stat(String label, String value) => Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style:
+                    const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textPrimary,
+                fontFeatures: AppColors.tabular,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// 时间轴轨道：竖线 + 居中筹码节点（绿=盈利 / 红=亏损）
+class _TimelineRail extends StatelessWidget {
+  final bool isProfit;
+
+  const _TimelineRail({required this.isProfit});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = isProfit ? AppColors.mint : AppColors.coral;
+    return SizedBox(
+      width: 22,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            top: 0,
+            bottom: 0,
+            child: Container(width: 1, color: AppColors.hairline),
+          ),
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.pageBg,
+              border: Border.all(color: c, width: 2),
+            ),
+            child: Center(
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: c),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -133,7 +133,7 @@ class BankrollDetailPage extends StatelessWidget {
                 const SizedBox(height: 14),
                 Container(
                   height: 1,
-                  color: Colors.black.withValues(alpha: 0.1),
+                  color: AppColors.hairline,
                 ),
                 const SizedBox(height: 10),
                 Text(

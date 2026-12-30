@@ -18,6 +18,7 @@ class PokerProvider extends ChangeNotifier {
   TimeRangeSelection _timeRange = const TimeRangeSelection();
   bool _isLoading = false;
   bool _tripEnded = false; // 行程已封顶：新记录自动开新行程
+  String? _locationFilter; // 场地筛选：null = 全部场地
 
   List<PokerRecord> get records => _records;
   List<String> get locations => _locations;
@@ -27,6 +28,7 @@ class PokerProvider extends ChangeNotifier {
   TimeRangeSelection get timeRange => _timeRange;
   bool get isLoading => _isLoading;
   bool get tripEnded => _tripEnded;
+  String? get locationFilter => _locationFilter;
 
   /// 常用盲注级别
   static const List<String> presetBlinds = [
@@ -356,8 +358,15 @@ class PokerProvider extends ChangeNotifier {
     }).toList();
   }
 
-  /// 根据当前选中的时间范围过滤记录
-  List<PokerRecord> get filteredRecords {
+  /// 设置场地筛选（null = 全部场地）
+  void setLocationFilter(String? location) {
+    if (_locationFilter == location) return;
+    _locationFilter = location;
+    notifyListeners();
+  }
+
+  /// 根据当前选中的时间范围过滤记录（未叠加场地筛选）
+  List<PokerRecord> get _timeFilteredRecords {
     final now = DateTime.now();
     switch (_timeRange.type) {
       case TimeRangeType.all:
@@ -403,6 +412,17 @@ class PokerProvider extends ChangeNotifier {
           }).toList();
         }
     }
+  }
+
+  /// 仅按时间范围过滤的记录（统计页用，不受场地筛选影响）
+  List<PokerRecord> get timeFilteredRecords => _timeFilteredRecords;
+
+  /// 当前生效的记录：时间范围 + 场地筛选
+  List<PokerRecord> get filteredRecords {
+    final base = _timeFilteredRecords;
+    final loc = _locationFilter;
+    if (loc == null) return base;
+    return base.where((r) => r.location == loc).toList();
   }
 
   /// 总场次

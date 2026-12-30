@@ -487,4 +487,11 @@ const Map<String, String> kEnStrings = <String, String>{
   '（已剔除撞牌）': ' (card removal applied)',
   '（我）': ' (me)',
   '（读取失败：{e}）': ' (load failed: {e})',
+  '全部场地': 'All venues',
+  '累计净盈亏': 'Total net profit',
+  '小计': 'Subtotal',
+  '按场地筛选': 'Filter by venue',
+  '净盈亏': 'Net P/L',
+  '折合人民币 {v}': '≈ {v} CNY',
+  '本区间': 'In range',
 };

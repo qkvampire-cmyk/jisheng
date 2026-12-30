@@ -44,7 +44,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
     final provider = context.watch<PokerProvider>();
     final volProvider = context.watch<VolatilityProvider>();
     final hidden = context.watch<PrivacyProvider>().hidden;
-    final records = provider.filteredRecords;
+    final records = provider.timeFilteredRecords;
 
     if (records.isEmpty) {
       return Center(
@@ -594,7 +594,7 @@ class _VolatilityChartPainter extends CustomPainter {
   // 莫兰迪调
   static const _curve = AppColors.barText; // 暖深灰
   static const _evLine = AppColors.textSecondary; // 加深，与零线明确区分
-  static const _zeroLine = Color(0xFFE0DCD6); // 浅色实线（不再是虚线）
+  static const _zeroLine = Color(0xFF2A4A3C); // 深底实线（不再是虚线）
   static const _ddFill =
       Color(0x1ADC2626); // 当前回撤区间填充 10% 红（AppColors.loss 10%）
   static const _sessionDot = Color(0x406B7280); // 每场结束点 25% 灰

@@ -65,34 +65,81 @@ class PokerTrackerApp extends StatelessWidget {
           ],
           theme: ThemeData(
             useMaterial3: true,
+            brightness: Brightness.dark,
             colorScheme: ColorScheme.fromSeed(
               seedColor: AppColors.seed,
-              brightness: Brightness.light,
+              brightness: Brightness.dark,
             ).copyWith(
-              primary: AppColors.seed,
-              onPrimary: Colors.white,
-              primaryContainer: AppColors.seed,
-              onPrimaryContainer: Colors.white,
-              secondaryContainer: const Color(0xFFE3EBE2),
-              onSecondaryContainer: AppColors.seed,
+              primary: AppColors.mint,
+              onPrimary: const Color(0xFF04150E),
+              primaryContainer: const Color(0xFF14382A),
+              onPrimaryContainer: AppColors.mint,
+              secondary: AppColors.gold,
+              onSecondary: const Color(0xFF10201A),
+              secondaryContainer: const Color(0xFF17362A),
+              onSecondaryContainer: AppColors.gold,
+              surface: AppColors.pageBg,
+              onSurface: AppColors.textPrimary,
+              onSurfaceVariant: AppColors.textSecondary,
+              outlineVariant: AppColors.hairline,
             ),
             scaffoldBackgroundColor: AppColors.pageBg,
-            appBarTheme: AppBarTheme(
+            appBarTheme: const AppBarTheme(
               backgroundColor: AppColors.barTop,
               foregroundColor: AppColors.barText,
               elevation: 0,
               centerTitle: true,
             ),
             cardTheme: CardThemeData(
-              color: Colors.white,
-              elevation: 1,
+              color: AppColors.cardBg,
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.cardBorder),
               ),
             ),
+            dividerTheme: const DividerThemeData(
+              color: AppColors.hairline,
+              thickness: 1,
+              space: 1,
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: AppColors.cardBg,
+              surfaceTintColor: Colors.transparent,
+              titleTextStyle: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+              contentTextStyle: const TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 14,
+              ),
+            ),
+            bottomSheetTheme: const BottomSheetThemeData(
+              backgroundColor: AppColors.cardBg,
+              surfaceTintColor: Colors.transparent,
+            ),
+            snackBarTheme: const SnackBarThemeData(
+              backgroundColor: Color(0xFF17362A),
+              contentTextStyle: TextStyle(color: AppColors.textPrimary),
+              actionTextColor: AppColors.gold,
+            ),
             inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: AppColors.cardBg,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppColors.hairline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppColors.hairline),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: AppColors.gold),
               ),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
@@ -139,7 +186,7 @@ class _MainPageState extends State<MainPage> {
                       padding: EdgeInsets.only(right: 2),
                       child: Text(
                         tr('已隐藏'),
-                        style: TextStyle(fontSize: 12, color: AppColors.seed),
+                        style: TextStyle(fontSize: 12, color: AppColors.gold),
                       ),
                     ),
                   ),
@@ -150,7 +197,7 @@ class _MainPageState extends State<MainPage> {
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                     size: 21,
-                    color: hidden ? AppColors.seed : AppColors.barText,
+                    color: hidden ? AppColors.gold : AppColors.barText,
                   ),
                   onPressed: () => context.read<PrivacyProvider>().toggle(),
                 ),
@@ -162,6 +209,13 @@ class _MainPageState extends State<MainPage> {
               width: 46,
               height: 46,
               child: FloatingActionButton(
+                backgroundColor: AppColors.mint,
+                foregroundColor: const Color(0xFF04150E),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppColors.gold, width: 1.2),
+                ),
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -174,31 +228,57 @@ class _MainPageState extends State<MainPage> {
               ),
             )
           : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (index) => setState(() => _currentIndex = index),
-        destinations: [
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: tr('账单'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: tr('统计'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.waves_outlined),
-            selectedIcon: Icon(Icons.waves),
-            label: tr('波动'),
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: tr('设置'),
-          ),
-        ],
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          backgroundColor: AppColors.barTop,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: const Color(0x33D9C48F),
+          shadowColor: Colors.transparent,
+          elevation: 0,
+          height: 64,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected ? AppColors.gold : AppColors.textMuted,
+            );
+          }),
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return IconThemeData(
+              size: 22,
+              color: selected ? AppColors.gold : AppColors.textMuted,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _currentIndex = index),
+          destinations: [
+            NavigationDestination(
+              icon: Icon(Icons.receipt_long_outlined),
+              selectedIcon: Icon(Icons.receipt_long),
+              label: tr('账单'),
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: tr('统计'),
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.waves_outlined),
+              selectedIcon: Icon(Icons.waves),
+              label: tr('波动'),
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.settings_outlined),
+              selectedIcon: Icon(Icons.settings),
+              label: tr('设置'),
+            ),
+          ],
+        ),
       ),
     );
   }
