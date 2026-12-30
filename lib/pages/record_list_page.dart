@@ -316,7 +316,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                           );
                         },
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
