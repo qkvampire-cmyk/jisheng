@@ -180,6 +180,24 @@ class _MainPageState extends State<MainPage> {
         actions: !showMaskToggle
             ? null
             : [
+                if (_currentIndex == 0 &&
+                    !context.watch<TableTimerProvider>().isRunning)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          context.read<TableTimerProvider>().start(),
+                      icon: const Icon(Icons.timer_outlined, size: 15),
+                      label:
+                          Text(tr('打卡'), style: const TextStyle(fontSize: 13)),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.gold,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ),
                 if (hidden)
                   Center(
                     child: Padding(

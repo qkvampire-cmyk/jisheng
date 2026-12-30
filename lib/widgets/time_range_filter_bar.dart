@@ -42,8 +42,8 @@ class TimeRangeFilterBar extends StatelessWidget {
 
   Widget _capsule({required Widget child}) {
     return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 11),
       decoration: BoxDecoration(
         color: AppColors.cardBg,
         borderRadius: BorderRadius.circular(20),

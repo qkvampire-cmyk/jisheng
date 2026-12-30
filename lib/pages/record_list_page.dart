@@ -112,7 +112,7 @@ class _RecordListPageState extends State<RecordListPage> {
     }
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       children: children,
     );
   }
@@ -211,8 +211,8 @@ class _RecordListPageState extends State<RecordListPage> {
             : (netHKD < 0 ? AppColors.coral : AppColors.textSecondary));
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
         color: AppColors.surfaceTint,
         borderRadius: BorderRadius.circular(18),
@@ -232,7 +232,7 @@ class _RecordListPageState extends State<RecordListPage> {
                     ? '$kMaskedNumber HKD'
                     : '${netHKD >= 0 ? '+' : '-'}${netHKD.abs().toStringAsFixed(0)} HKD',
                 style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: hkdColor,
                     fontFeatures: AppColors.tabular),
@@ -361,7 +361,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                           );
                         },
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -493,7 +493,7 @@ class _InsertGap extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: SizedBox(
           width: 132,
-          height: 20,
+          height: 14,
           child: Row(
             children: [
               SizedBox(
@@ -507,8 +507,8 @@ class _InsertGap extends StatelessWidget {
                       child: Container(width: 1, color: AppColors.hairline),
                     ),
                     Container(
-                      width: 16,
-                      height: 16,
+                      width: 14,
+                      height: 14,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -516,7 +516,7 @@ class _InsertGap extends StatelessWidget {
                         border: Border.all(color: AppColors.hairline),
                       ),
                       child: const Icon(Icons.add,
-                          size: 10, color: AppColors.textMuted),
+                          size: 9, color: AppColors.textMuted),
                     ),
                   ],
                 ),
@@ -717,28 +717,8 @@ class _TableTimerBarState extends State<_TableTimerBar> {
     final timer = context.watch<TableTimerProvider>();
     _syncTicker(timer);
     if (timer.isRunning) return _buildRunning(context, timer);
-    return _buildIdle(context);
-  }
-
-  /// 未计时状态：低调的「上桌计时」按钮
-  Widget _buildIdle(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      child: SizedBox(
-        width: double.infinity,
-        height: 40,
-        child: OutlinedButton.icon(
-          onPressed: () => context.read<TableTimerProvider>().start(),
-          icon: const Icon(Icons.timer_outlined, size: 18),
-          label: Text(tr('打卡'), style: TextStyle(fontSize: 14)),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.gold,
-            side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45)),
-            shape: const StadiumBorder(),
-          ),
-        ),
-      ),
-    );
+    // 未计时：打卡按钮已移到顶栏，这里不占列表空间
+    return const SizedBox.shrink();
   }
 
   /// 计时中状态：墨绿底 + 实时走秒 + 「暂停」「收工」
@@ -920,7 +900,7 @@ class _TableTimerBarState extends State<_TableTimerBar> {
   }
 }
 
-/// 顶部 Hero 卡：累计净盈亏（HKD）+ 折合人民币 + 三指标（场次 / 时长 / 胜率）
+/// 顶部 Hero 卡（紧凑版）：累计净盈亏（HKD）+ 折合人民币，右侧竖排 场次/时长/胜率
 class _NetHeroCard extends StatelessWidget {
   final PokerProvider provider;
   final List<PokerRecord> records;
@@ -952,113 +932,110 @@ class _NetHeroCard extends StatelessWidget {
             : (isLoss ? AppColors.coral : AppColors.textSecondary));
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      padding: const EdgeInsets.fromLTRB(14, 9, 14, 9),
       decoration: BoxDecoration(
         gradient: AppColors.heroGradient,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.cardBorder),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(
-                    color: AppColors.gold, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 8),
-              Text(tr('累计净盈亏'),
-                  style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.cardBorder),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: const BoxDecoration(
+                          color: AppColors.gold, shape: BoxShape.circle),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(tr('累计净盈亏'),
+                        style: const TextStyle(
+                            fontSize: 10.5, color: AppColors.textSecondary)),
+                    const SizedBox(width: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 5, vertical: 1),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.cardBorder),
+                      ),
+                      child: const Text('HKD',
+                          style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.gold)),
+                    ),
+                  ],
                 ),
-                child: const Text('HKD',
+                const SizedBox(height: 1),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    hidden
+                        ? kMaskedNumber
+                        : '$sign${netHKD.abs().toStringAsFixed(0)}',
                     style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.gold)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              hidden
-                  ? kMaskedNumber
-                  : '$sign${netHKD.abs().toStringAsFixed(0)}',
-              style: TextStyle(
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-                color: amountColor,
-                fontFeatures: AppColors.tabular,
-                height: 1.08,
-              ),
+                      fontSize: 25,
+                      fontWeight: FontWeight.w700,
+                      color: amountColor,
+                      fontFeatures: AppColors.tabular,
+                      height: 1.12,
+                    ),
+                  ),
+                ),
+                Text(
+                  hidden
+                      ? '$kMaskedNumber CNY'
+                      : tr('折合人民币 {v}', {
+                          'v':
+                              '${netCNY >= 0 ? '+' : '-'}¥${netCNY.abs().toStringAsFixed(0)}',
+                        }),
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textMuted,
+                      fontFeatures: AppColors.tabular),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            hidden
-                ? '$kMaskedNumber CNY'
-                : tr('折合人民币 {v}', {
-                    'v':
-                        '${netCNY >= 0 ? '+' : '-'}¥${netCNY.abs().toStringAsFixed(0)}',
-                  }),
-            style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textMuted,
-                fontFeatures: AppColors.tabular),
-          ),
-          const SizedBox(height: 10),
-          Container(height: 1, color: AppColors.hairline),
-          const SizedBox(height: 10),
-          Row(
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _stat(tr('本区间'), tr('{n} 场', {'n': sessions})),
-              _divider(),
-              _stat(tr('总时长'), '${hours.toStringAsFixed(1)}h'),
-              _divider(),
-              _stat(tr('胜率'), winRate),
+              Text(tr('{n} 场', {'n': sessions}),
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                      fontFeatures: AppColors.tabular)),
+              const SizedBox(height: 2),
+              Text('${hours.toStringAsFixed(1)}h',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontFeatures: AppColors.tabular)),
+              const SizedBox(height: 2),
+              Text('${tr('胜率')} $winRate',
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                      fontFeatures: AppColors.tabular)),
             ],
           ),
         ],
       ),
     );
   }
-
-  Widget _divider() =>
-      Container(width: 1, height: 26, color: AppColors.hairline);
-
-  Widget _stat(String label, String value) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label,
-                style:
-                    const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-                fontFeatures: AppColors.tabular,
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 /// 时间轴轨道：竖线 + 居中筹码节点（绿=盈利 / 红=亏损）
