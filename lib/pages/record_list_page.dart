@@ -486,41 +486,44 @@ class _InsertGap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onInsert,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        height: 20,
-        child: Row(
-          children: [
-            SizedBox(
-              width: 22,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned(
-                    top: 0,
-                    bottom: 0,
-                    child: Container(width: 1, color: AppColors.hairline),
-                  ),
-                  Container(
-                    width: 16,
-                    height: 16,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.pageBg,
-                      border: Border.all(color: AppColors.hairline),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: GestureDetector(
+        onTap: onInsert,
+        behavior: HitTestBehavior.opaque,
+        child: SizedBox(
+          width: 132,
+          height: 20,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 22,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      child: Container(width: 1, color: AppColors.hairline),
                     ),
-                    child: Icon(Icons.add,
-                        size: 10,
-                        color: AppColors.textMuted.withValues(alpha: 0.8)),
-                  ),
-                ],
+                    Container(
+                      width: 16,
+                      height: 16,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.pageBg,
+                        border: Border.all(color: AppColors.hairline),
+                      ),
+                      child: const Icon(Icons.add,
+                          size: 10, color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const Spacer(),
-          ],
+              const Spacer(),
+            ],
+          ),
         ),
       ),
     );
@@ -645,7 +648,7 @@ class _BreakBar extends StatelessWidget {
     final hidden = context.watch<PrivacyProvider>().hidden;
     if (lineAnchorId == null) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: EdgeInsets.zero,
         child: _buildContent(hidden: hidden),
       );
     }
@@ -658,7 +661,7 @@ class _BreakBar extends StatelessWidget {
       childWhenDragging: Opacity(
         opacity: 0.3,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: EdgeInsets.zero,
           child: _buildContent(hidden: hidden),
         ),
       ),
@@ -666,7 +669,7 @@ class _BreakBar extends StatelessWidget {
       onDragEnd: (_) => onDragStopped?.call(),
       onDraggableCanceled: (_, __) => onDragStopped?.call(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: EdgeInsets.zero,
         child: _buildContent(hidden: hidden),
       ),
     );
@@ -1009,7 +1012,7 @@ class _NetHeroCard extends StatelessWidget {
                 ? '$kMaskedNumber CNY'
                 : tr('折合人民币 {v}', {
                     'v':
-                        '¥${netCNY >= 0 ? '+' : '-'}${netCNY.abs().toStringAsFixed(0)}',
+                        '${netCNY >= 0 ? '+' : '-'}¥${netCNY.abs().toStringAsFixed(0)}',
                   }),
             style: const TextStyle(
                 fontSize: 12,

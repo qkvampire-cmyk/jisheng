@@ -222,7 +222,22 @@ class PokerProvider extends ChangeNotifier {
   List<RecordSegment> get segments => _buildSegments(_timeFilteredRecords);
 
   /// 列表展示用的分段（时间范围 + 场地筛选），只影响显示，不参与写操作
-  List<RecordSegment> get filteredSegments => _buildSegments(filteredRecords);
+  /// 行程编号沿用全量行程的编号，避免筛选后「行程 N」编号漂移
+  List<RecordSegment> get filteredSegments {
+    final segs = _buildSegments(filteredRecords);
+    if (_locationFilter == null) return segs;
+    final noByTrip = <int, int>{};
+    for (final s in allSegments) {
+      if (s.tripId != null) noByTrip[s.tripId!] = s.tripNo;
+    }
+    for (final s in segs) {
+      final id = s.tripId;
+      if (id != null && noByTrip.containsKey(id)) {
+        s.tripNo = noByTrip[id]!;
+      }
+    }
+    return segs;
+  }
 
   /// 全部记录的行程段（不受时间范围过滤影响，用于行程选择弹窗）
   List<RecordSegment> get allSegments => _buildSegments(_records);
