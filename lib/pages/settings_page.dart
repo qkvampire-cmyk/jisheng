@@ -473,7 +473,7 @@ class _SettingsPageState extends State<SettingsPage> {
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_outlined,
-                color: AppColors.seed),
+                color: AppColors.mint),
             title: Text(tr('资金 BR')),
             subtitle: Text(
               _brSubtitle(context),
@@ -498,7 +498,7 @@ class _SettingsPageState extends State<SettingsPage> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
-            leading: const Icon(Icons.luggage_outlined, color: AppColors.seed),
+            leading: const Icon(Icons.luggage_outlined, color: AppColors.mint),
             title: Text(tr('行程开销')),
             subtitle: Text(
               tr('机票 高铁 酒店 餐饮 · 按行程单独核算'),
@@ -569,7 +569,7 @@ class _SettingsPageState extends State<SettingsPage> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
-            leading: const Icon(Icons.swap_horiz, color: AppColors.seed),
+            leading: const Icon(Icons.swap_horiz, color: AppColors.mint),
             title: Text(tr('港币存取兑换记录')),
             subtitle: Text(
               tr('记录取现结汇流水，单独核算汇兑成本'),
@@ -594,7 +594,7 @@ class _SettingsPageState extends State<SettingsPage> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
-            leading: const Icon(Icons.style_outlined, color: AppColors.seed),
+            leading: const Icon(Icons.style_outlined, color: AppColors.mint),
             title: Text(tr('牌谱记录')),
             subtitle: Text(
               tr('一手一手记关键牌 · 可生成牌谱图分享'),
@@ -619,7 +619,7 @@ class _SettingsPageState extends State<SettingsPage> {
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: ListTile(
-            leading: const Icon(Icons.grid_on_outlined, color: AppColors.seed),
+            leading: const Icon(Icons.grid_on_outlined, color: AppColors.mint),
             title: Text(tr('翻前范围计算器')),
             subtitle: Text(
               tr('13×13 手牌矩阵 · 位置开池表 · A/B 权益'),
@@ -663,7 +663,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: TextStyle(
                       fontSize: 12,
                       color: lang.lang == code
-                          ? AppColors.seed
+                          ? AppColors.gold
                           : AppColors.textMuted,
                       fontWeight:
                           lang.lang == code ? FontWeight.w700 : FontWeight.w400,

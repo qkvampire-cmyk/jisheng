@@ -164,6 +164,10 @@ class PokerProvider extends ChangeNotifier {
 
   Future<void> loadLocations() async {
     _locations = await _db.getAllLocations();
+    // 场地被删空/改名后，残留的场地筛选会恒空 → 归位为「全部场地」
+    if (_locationFilter != null && !_locations.contains(_locationFilter)) {
+      _locationFilter = null;
+    }
     notifyListeners();
   }
 
@@ -213,7 +217,12 @@ class PokerProvider extends ChangeNotifier {
   // ========== 行程分界 ==========
 
   /// 当前过滤范围内的行程段（降序，与列表一致）
-  List<RecordSegment> get segments => _buildSegments(filteredRecords);
+  /// 行程分段（仅按时间范围；分界/拖拽等结构写操作一律用它，
+  /// 避免场地筛选把同一趟行程的记录拆裂）
+  List<RecordSegment> get segments => _buildSegments(_timeFilteredRecords);
+
+  /// 列表展示用的分段（时间范围 + 场地筛选），只影响显示，不参与写操作
+  List<RecordSegment> get filteredSegments => _buildSegments(filteredRecords);
 
   /// 全部记录的行程段（不受时间范围过滤影响，用于行程选择弹窗）
   List<RecordSegment> get allSegments => _buildSegments(_records);
@@ -267,7 +276,8 @@ class PokerProvider extends ChangeNotifier {
   /// 并标记行程已结束 —— 之后新增的记录自动开启新行程
   /// 只封存当前筛选范围内的未分组记录（所见即所得）
   Future<void> markTripEnded() async {
-    final ungrouped = filteredRecords
+    // 结构写操作只看时间范围，不受场地筛选影响（否则行程被按场地拆裂）
+    final ungrouped = _timeFilteredRecords
         .where((r) => r.tripId == null)
         .map((r) => r.id)
         .whereType<int>()

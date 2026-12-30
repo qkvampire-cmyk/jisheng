@@ -184,7 +184,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
                           result.currentDrawdown > 0.5 &&
                           !result.insufficient
                       ? AppColors.loss
-                      : AppColors.seed,
+                      : AppColors.mint,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -715,7 +715,7 @@ class _VolatilityChartPainter extends CustomPainter {
 
     // 终点圆点
     final end = Offset(xOf(r.cumHands.last), yOf(r.cumBb.last));
-    canvas.drawCircle(end, 4, Paint()..color = AppColors.seed);
+    canvas.drawCircle(end, 4, Paint()..color = AppColors.mint);
     canvas.drawCircle(
         end,
         4,
@@ -727,7 +727,7 @@ class _VolatilityChartPainter extends CustomPainter {
     // 峰值标记（墨绿小点 + 白边）
     final peakPt = Offset(xOf(r.cumHands[peakIdx]), yOf(peakVal));
     if (hasDrawdown) {
-      canvas.drawCircle(peakPt, 3.4, Paint()..color = AppColors.seed);
+      canvas.drawCircle(peakPt, 3.4, Paint()..color = AppColors.mint);
       canvas.drawCircle(
           peakPt,
           3.4,
@@ -771,7 +771,7 @@ class _VolatilityChartPainter extends CustomPainter {
           Offset(dotX, dotY),
           4.6,
           Paint()
-            ..color = AppColors.seed
+            ..color = AppColors.mint
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.8);
 
@@ -820,11 +820,11 @@ class _VolatilityChartPainter extends CustomPainter {
 
       final rect = RRect.fromRectAndRadius(
           Rect.fromLTWH(bx, by, bw, bh), const Radius.circular(6));
-      canvas.drawRRect(rect, Paint()..color = const Color(0xF7FFFFFF));
+      canvas.drawRRect(rect, Paint()..color = AppColors.cardBg);
       canvas.drawRRect(
           rect,
           Paint()
-            ..color = const Color(0x1F000000)
+            ..color = AppColors.gold.withValues(alpha: 0.35)
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1);
       tp1.paint(canvas, Offset(bx + padH, by + padV));
@@ -876,7 +876,7 @@ class _VolatilityChartPainter extends CustomPainter {
           foreground: Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.8
-            ..color = Colors.white);
+            ..color = AppColors.pageBg);
       tp.text = TextSpan(text: txt, style: txtStyle);
       tp.layout();
       var lx = peakPt.dx - tp.width / 2;

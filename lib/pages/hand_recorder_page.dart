@@ -504,7 +504,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             label,
             style: TextStyle(
               fontSize: 10.5,
-              color: index == null ? AppColors.textSecondary : AppColors.seed,
+              color: index == null ? AppColors.textSecondary : AppColors.mint,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -572,7 +572,7 @@ class _HandRecorderPageState extends State<HandRecorderPage> {
             style: TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w700,
-              color: hero ? AppColors.seed : AppColors.textPrimary,
+              color: hero ? AppColors.mint : AppColors.textPrimary,
             ),
           ),
           if (subLine != null && subLine.isNotEmpty)

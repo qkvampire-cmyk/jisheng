@@ -745,7 +745,7 @@ class _ExchangeRecordDialogState extends State<_ExchangeRecordDialog> {
                     ),
                     child: Text(
                       _manualRate ? tr('自动') : tr('手动'),
-                      style: TextStyle(fontSize: 12, color: AppColors.seed),
+                      style: TextStyle(fontSize: 12, color: AppColors.mint),
                     ),
                   ),
                 ],

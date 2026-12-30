@@ -136,23 +136,27 @@ class TimeRangeFilterBar extends StatelessWidget {
     );
   }
 
+  /// 「全部场地」哨兵值：PopupMenuButton 会把 null 当成「取消」，不能直接传 null
+  static const _allVenues = '__all_venues__';
+
   Widget _buildLocationCapsule(BuildContext context) {
     final current = provider.locationFilter;
     final locations = provider.locations;
-    return PopupMenuButton<String?>(
+    return PopupMenuButton<String>(
       tooltip: tr('按场地筛选'),
       color: AppColors.cardBg,
       position: PopupMenuPosition.under,
-      onSelected: (v) => provider.setLocationFilter(v),
+      initialValue: current ?? _allVenues,
+      onSelected: (v) => provider.setLocationFilter(v == _allVenues ? null : v),
       itemBuilder: (ctx) => [
-        PopupMenuItem<String?>(
-          value: null,
+        PopupMenuItem<String>(
+          value: _allVenues,
           child: Text(tr('全部场地'),
               style:
                   const TextStyle(fontSize: 13, color: AppColors.textPrimary)),
         ),
         for (final loc in locations)
-          PopupMenuItem<String?>(
+          PopupMenuItem<String>(
             value: loc,
             child: Text(loc,
                 style: const TextStyle(
@@ -166,7 +170,7 @@ class TimeRangeFilterBar extends StatelessWidget {
             const Icon(Icons.place_outlined, size: 14, color: AppColors.gold),
             const SizedBox(width: 4),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 76),
+              constraints: const BoxConstraints(maxWidth: 92),
               child: Text(
                 current ?? tr('全部场地'),
                 overflow: TextOverflow.ellipsis,

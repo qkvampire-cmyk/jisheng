@@ -35,11 +35,11 @@ class _RecordListPageState extends State<RecordListPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<PokerProvider>();
     final hidden = context.watch<PrivacyProvider>().hidden;
-    final segments = provider.segments;
+    final segments = provider.filteredSegments;
 
     return Column(
       children: [
-        if (provider.records.isNotEmpty)
+        if (segments.isNotEmpty)
           _NetHeroCard(
             provider: provider,
             records: _allRecords(segments),
@@ -55,7 +55,7 @@ class _RecordListPageState extends State<RecordListPage> {
           child: provider.isLoading
               ? const Center(child: CircularProgressIndicator())
               : segments.isEmpty
-                  ? _buildEmptyState()
+                  ? _buildEmptyState(provider)
                   : _buildList(provider, segments),
         ),
         if (segments.isNotEmpty)
@@ -177,19 +177,25 @@ class _RecordListPageState extends State<RecordListPage> {
     if (ok == true) await provider.deleteBreak(lineAnchorId);
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(PokerProvider provider) {
+    final filtered = provider.records.isNotEmpty;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.receipt_long_outlined,
-              size: 64, color: AppColors.emptyIcon),
+          Icon(
+              filtered
+                  ? Icons.filter_alt_off_outlined
+                  : Icons.receipt_long_outlined,
+              size: 64,
+              color: AppColors.emptyIcon),
           const SizedBox(height: 16),
-          Text(tr('暂无记账记录'),
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 16)),
+          Text(filtered ? tr('当前筛选条件下暂无记录') : tr('暂无记账记录'),
+              style: const TextStyle(
+                  color: AppColors.textSecondary, fontSize: 16)),
           const SizedBox(height: 8),
-          Text(tr('点击右下角 + 号添加第一条记录'),
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Text(filtered ? tr('试试切换场地或时间范围') : tr('点击右下角 + 号添加第一条记录'),
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
         ],
       ),
     );
@@ -200,7 +206,9 @@ class _RecordListPageState extends State<RecordListPage> {
     final netHKD = provider.totalNetProfitHKD(records);
     final hkdColor = hidden
         ? AppColors.textSecondary
-        : (netHKD >= 0 ? AppColors.mint : AppColors.coral);
+        : (netHKD > 0
+            ? AppColors.mint
+            : (netHKD < 0 ? AppColors.coral : AppColors.textSecondary));
 
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
@@ -247,7 +255,7 @@ class _InsertIndicator extends StatelessWidget {
       height: 2,
       margin: const EdgeInsets.symmetric(vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.seed,
+        color: AppColors.mint,
         borderRadius: BorderRadius.circular(1),
       ),
     );
@@ -469,7 +477,7 @@ class _TripEndedBar extends StatelessWidget {
   }
 }
 
-/// 段内加线间隙：右侧小 + 按钮，点击 = 在该记录下方插入行程终止线
+/// 段内加线间隙：时间轴上的小 + 节点，整行可点 = 在该记录下方插入行程终止线
 class _InsertGap extends StatelessWidget {
   final PokerRecord record;
   final VoidCallback onInsert;
@@ -478,24 +486,24 @@ class _InsertGap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 16,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 22,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 1, color: AppColors.hairline),
-                ),
-                InkWell(
-                  onTap: onInsert,
-                  customBorder: const CircleBorder(),
-                  child: Container(
+    return GestureDetector(
+      onTap: onInsert,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        height: 20,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 22,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    child: Container(width: 1, color: AppColors.hairline),
+                  ),
+                  Container(
                     width: 16,
                     height: 16,
                     alignment: Alignment.center,
@@ -508,12 +516,12 @@ class _InsertGap extends StatelessWidget {
                         size: 10,
                         color: AppColors.textMuted.withValues(alpha: 0.8)),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Spacer(),
-        ],
+            const Spacer(),
+          ],
+        ),
       ),
     );
   }
@@ -549,7 +557,7 @@ class _BreakBar extends StatelessWidget {
 
     return Container(
       height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.only(right: 4),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(color: AppColors.gold.withValues(alpha: 0.28)),
@@ -566,13 +574,22 @@ class _BreakBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-                color: AppColors.gold, shape: BoxShape.circle),
+          SizedBox(
+            width: 22,
+            height: 30,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(width: 1, height: 30, color: AppColors.hairline),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                      color: AppColors.gold, shape: BoxShape.circle),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 6),
           Icon(
             lineAnchorId == null ? Icons.more_horiz : Icons.drag_indicator,
             size: 14,
@@ -921,7 +938,7 @@ class _NetHeroCard extends StatelessWidget {
     final profit = provider.profitSessions(records);
     final decided = profit + provider.lossSessions(records);
     final winRate =
-        decided > 0 ? (profit / decided * 100).toStringAsFixed(1) : '0';
+        decided > 0 ? '${(profit / decided * 100).toStringAsFixed(1)}%' : '—';
     final isWin = netHKD > 0;
     final isLoss = netHKD < 0;
     final sign = isWin ? '+' : (isLoss ? '-' : '');
@@ -990,7 +1007,10 @@ class _NetHeroCard extends StatelessWidget {
           Text(
             hidden
                 ? '$kMaskedNumber CNY'
-                : tr('折合人民币 {v}', {'v': '¥${netCNY.abs().toStringAsFixed(0)}'}),
+                : tr('折合人民币 {v}', {
+                    'v':
+                        '¥${netCNY >= 0 ? '+' : '-'}${netCNY.abs().toStringAsFixed(0)}',
+                  }),
             style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.textMuted,
@@ -1005,7 +1025,7 @@ class _NetHeroCard extends StatelessWidget {
               _divider(),
               _stat(tr('总时长'), '${hours.toStringAsFixed(1)}h'),
               _divider(),
-              _stat(tr('胜率'), '$winRate%'),
+              _stat(tr('胜率'), winRate),
             ],
           ),
         ],

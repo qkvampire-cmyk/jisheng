@@ -18,7 +18,7 @@ class AppChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? AppColors.loss : AppColors.seed;
+    final color = danger ? AppColors.loss : AppColors.mint;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,

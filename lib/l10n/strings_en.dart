@@ -492,6 +492,8 @@ const Map<String, String> kEnStrings = <String, String>{
   '小计': 'Subtotal',
   '按场地筛选': 'Filter by venue',
   '净盈亏': 'Net P/L',
-  '折合人民币 {v}': '≈ {v} CNY',
+  '折合人民币 {v}': '≈ {v}',
+  '当前筛选条件下暂无记录': 'No records match the current filter',
+  '试试切换场地或时间范围': 'Try another venue or time range',
   '本区间': 'In range',
 };

@@ -221,7 +221,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
             style: const TextStyle(
               fontSize: 30,
               fontWeight: FontWeight.w700,
-              color: AppColors.seed,
+              color: AppColors.mint,
               fontFeatures: AppColors.tabular,
             ),
           ),
@@ -257,7 +257,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontSize: 13,
-                      color: AppColors.seed,
+                      color: AppColors.mint,
                       fontWeight: FontWeight.w600,
                       fontFeatures: AppColors.tabular,
                     ),
@@ -517,7 +517,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                               fontSize: 7.5,
                               height: 1.05,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.seed,
+                              color: AppColors.mint,
                               fontFeatures: AppColors.tabular,
                             ),
                           ),
@@ -577,7 +577,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-            color: on ? AppColors.seed : AppColors.textSecondary,
+            color: on ? AppColors.mint : AppColors.textSecondary,
             fontFeatures: AppColors.tabular,
           ),
         ),
@@ -809,7 +809,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: AppColors.seed,
+                color: AppColors.mint,
                 fontFeatures: AppColors.tabular,
               ),
             ),

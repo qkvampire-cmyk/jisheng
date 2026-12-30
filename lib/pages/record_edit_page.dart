@@ -660,7 +660,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10),
         leading:
-            const Icon(Icons.style_outlined, size: 20, color: AppColors.seed),
+            const Icon(Icons.style_outlined, size: 20, color: AppColors.mint),
         title: Text(tr('手牌牌谱（图）'), style: TextStyle(fontSize: 13)),
         subtitle: Text(
           list.isEmpty
@@ -744,7 +744,11 @@ class _RecordEditPageState extends State<RecordEditPage> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? Colors.white : AppColors.textPrimary,
+            color: selected
+                ? (fill.computeLuminance() > 0.45
+                    ? const Color(0xFF04150E)
+                    : Colors.white)
+                : AppColors.textPrimary,
           ),
         ),
       ),
