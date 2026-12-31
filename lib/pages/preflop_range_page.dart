@@ -28,6 +28,8 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
   final TextEditingController _ctrlB = TextEditingController();
 
   double _brush = 1.0;
+  double? _customBrush;
+  bool _advancedOpen = false;
   String? _preset = 'BTN';
   List<int> _order = const [];
   String _cellInfo = tr('点格子涂权重（画笔 100 = 满格）');
@@ -387,53 +389,72 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
                               child: _brushButton(b),
                             ),
                           ),
+                        Expanded(child: _customBrushButton()),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  _btn(tr('清空'), () {
-                    _w.fillRange(0, kRangeClassCount, 0);
-                    _preset = null;
-                    setState(() {});
-                  }),
-                  _btn(tr('全选'), () {
-                    _w.fillRange(0, kRangeClassCount, 1);
-                    _preset = null;
-                    setState(() {});
-                  }),
-                  _btn(tr('反选'), () {
-                    for (var i = 0; i < kRangeClassCount; i++) {
-                      _w[i] = _w[i] > 0 ? 0 : 1;
-                    }
-                    _preset = null;
-                    setState(() {});
-                  }),
-                  _btn(tr('复制文本'), _copyCurrent),
-                  _btn(tr('重置'), () {
-                    _brush = 1;
-                    _loadPreset('BTN');
-                  }),
-                ],
+            if (!_advancedOpen) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tr('格子底色按权重从底部填起，满格 100%；0 是橡皮。'),
+                        style:
+                            TextStyle(fontSize: 11, color: AppColors.textMuted),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () => setState(() => _advancedOpen = true),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                        child: Text(
+                          tr('全选 / 反选 / 清空'),
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                tr('格子底色按权重的比例从底部填起，满格 100%。点格子 = 涂成当前画笔值，按住拖可连涂；0 是橡皮。'),
-                style: TextStyle(
-                    fontSize: 11, color: AppColors.textMuted, height: 1.5),
+            ] else ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _btn(tr('清空'), () {
+                      _w.fillRange(0, kRangeClassCount, 0);
+                      _preset = null;
+                      setState(() {});
+                    }),
+                    _btn(tr('全选'), () {
+                      _w.fillRange(0, kRangeClassCount, 1);
+                      _preset = null;
+                      setState(() {});
+                    }),
+                    _btn(tr('反选'), () {
+                      for (var i = 0; i < kRangeClassCount; i++) {
+                        _w[i] = _w[i] > 0 ? 0 : 1;
+                      }
+                      _preset = null;
+                      setState(() {});
+                    }),
+                    _btn(tr('收起'), () => setState(() => _advancedOpen = false)),
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -533,11 +554,124 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
     );
   }
 
+  void _setBrush(double v) {
+    final pct = (v * 100).round();
+    setState(() {
+      _brush = v;
+      _cellInfo = tr('画笔 {p}% · 点格子涂权重', {'p': pct});
+    });
+  }
+
+  /// 自定义画笔：点一下打开输入框，填 0–100 的整数（如 10 = 10%）
+  Future<void> _promptCustomBrush() async {
+    final ctrl = TextEditingController(
+        text: _customBrush == null
+            ? ''
+            : (_customBrush! * 100).round().toString());
+    final v = await showDialog<double>(
+      context: context,
+      builder: (ctx) {
+        String? err;
+        return StatefulBuilder(
+          builder: (ctx, setSt) {
+            void submit() {
+              final n = int.tryParse(ctrl.text.trim());
+              if (n == null || n < 0 || n > 100) {
+                setSt(() => err = tr('请输入 0–100 的整数'));
+                return;
+              }
+              Navigator.pop(ctx, n / 100.0);
+            }
+
+            return AlertDialog(
+              title: Text(tr('自定义画笔')),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('输入 0–100 的整数，例如 10 表示涂 10%'),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                    decoration: InputDecoration(
+                      hintText: '0–100',
+                      suffixText: '%',
+                      errorText: err,
+                    ),
+                    onSubmitted: (_) => submit(),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(tr('取消')),
+                ),
+                TextButton(onPressed: submit, child: Text(tr('确定'))),
+              ],
+            );
+          },
+        );
+      },
+    );
+    ctrl.dispose();
+    if (v != null && mounted) {
+      _customBrush = v;
+      _setBrush(v);
+    }
+  }
+
+  Widget _customBrushButton() {
+    final cs = _customBrush;
+    final on = cs != null && (_brush * 100).round() == (cs * 100).round();
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () {
+        if (cs != null && !on) {
+          _setBrush(cs);
+        } else {
+          _promptCustomBrush();
+        }
+      },
+      child: Container(
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? AppColors.seed : AppColors.surfaceTint,
+          border: Border.all(color: on ? AppColors.seed : AppColors.hairline),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            cs == null ? tr('自定义') : '${(cs * 100).round()}',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+              color: on ? Colors.white : AppColors.textSecondary,
+              fontFeatures: AppColors.tabular,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _brushButton(int b) {
     final on = (_brush * 100).round() == b;
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => setState(() => _brush = b / 100),
+      onTap: () => _setBrush(b / 100),
       child: Container(
         height: 32,
         alignment: Alignment.center,
@@ -606,8 +740,6 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
   }
 
   String _slotText(String id) => id == 'A' ? _ctrlA.text : _ctrlB.text;
-
-  void _copyCurrent() => _copy(rangeToText(_w));
 
   void _copy(String t) {
     Clipboard.setData(ClipboardData(text: t));
@@ -853,7 +985,7 @@ class _PreflopRangePageState extends State<PreflopRangePage> {
           ),
           children: [
             _HelpText(tr(
-                '涂范围：先选画笔（0/25/50/75/100，0 是橡皮），点格子涂成那个权重，按住拖可连涂。格子底色高度 = 权重占比，数字就是权重。')),
+                '涂范围：先选画笔（0/25/50/75/100，0 是橡皮；「自定义」可填任意 0–100 的整数，比如填 10 就涂 10%），点格子涂成那个权重，按住拖可连涂。格子底色从底部按权重比例填起，数字就是权重。清空 / 全选 / 反选 收在网格下方右侧「全选 / 反选 / 清空」里，点开才展开。')),
             _HelpText(tr(
                 '滑块 / 百分比：一律按手牌强度（对随机手牌权益）从高到低填 top X%，所以 10%/15%/20% 就是标准的前 10/15/20% 强牌范围。位置开池表是独立载入的权重（8 人台 150bb、5% 抽水 5bb cap 估算表：GTOW cEV 锚点 + 抽水校正），点一下整格替换当前网格；SB 那档只含 raise（该表 SB 另有 4.9% 的 limp）。混合百分比现场按 ≥50% 当开、<50% 当弃。')),
             _HelpText(tr(

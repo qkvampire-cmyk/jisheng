@@ -8,9 +8,23 @@ import '../providers/privacy_provider.dart';
 import '../theme/app_colors.dart';
 import '../widgets/time_range_filter_bar.dart';
 import 'record_edit_page.dart';
+import 'slice_detail_page.dart';
 
 class StatsPage extends StatelessWidget {
   const StatsPage({super.key});
+
+  static const _weekdayLabels = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+  /// 点切片行 → 该组明细页（口径同当前时间范围，和统计页那行数字一致）
+  void _openSlice(
+      BuildContext context, String title, bool Function(PokerRecord) match) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SliceDetailPage(title: title, match: match),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,12 +73,22 @@ class StatsPage extends StatelessWidget {
                       title: tr('各场地盈亏（港币）'),
                       stats: provider.statsByLocation(filteredRecords),
                       hidden: hidden,
+                      onRowTap: (s) => _openSlice(
+                          context, s.label, (r) => r.location == s.label),
                     ),
                     const SizedBox(height: 16),
                     _SliceCard(
                       title: tr('按盲注级别'),
                       stats: provider.statsByBlind(filteredRecords),
                       hidden: hidden,
+                      onRowTap: (s) => _openSlice(
+                          context,
+                          s.label,
+                          (r) =>
+                              (r.blindLevel.trim().isEmpty
+                                  ? '-'
+                                  : r.blindLevel.trim()) ==
+                              s.label),
                     ),
                     const SizedBox(height: 16),
                     _SliceCard(
@@ -74,6 +98,11 @@ class StatsPage extends StatelessWidget {
                       labelOf: (label) => tr(label),
                       collapsible: true,
                       summary: _weekdaySummary(weekdayStats, hidden),
+                      onRowTap: (s) {
+                        final wd = _weekdayLabels.indexOf(s.label) + 1;
+                        _openSlice(context, tr(s.label),
+                            (r) => r.recordTime.weekday == wd);
+                      },
                     ),
                     const SizedBox(height: 16),
                     _SliceCard(
@@ -83,6 +112,19 @@ class StatsPage extends StatelessWidget {
                       showCumulative: true,
                       collapsible: true,
                       summary: tr('共 {n} 个月', {'n': monthStats.length}),
+                      onRowTap: (s) {
+                        final parts = s.label.split('-');
+                        final y = int.tryParse(parts.first) ?? -1;
+                        final m = parts.length > 1
+                            ? int.tryParse(parts[1]) ?? -1
+                            : -1;
+                        _openSlice(
+                            context,
+                            s.label,
+                            (r) =>
+                                r.recordTime.year == y &&
+                                r.recordTime.month == m);
+                      },
                     ),
                     const SizedBox(height: 24),
                   ],
@@ -381,6 +423,9 @@ class _SliceCard extends StatefulWidget {
   final bool collapsible;
   final String? summary;
 
+  /// 点某一行 → 进该组明细（为空则行不可点、不显示箭头）
+  final void Function(SliceStat stat)? onRowTap;
+
   const _SliceCard({
     required this.title,
     required this.stats,
@@ -389,6 +434,7 @@ class _SliceCard extends StatefulWidget {
     this.labelOf,
     this.collapsible = false,
     this.summary,
+    this.onRowTap,
   });
 
   @override
@@ -502,7 +548,7 @@ class _SliceCardState extends State<_SliceCard> {
       final bbText =
           s.hasBb ? 'BB/h ${s.bbPerHour.toStringAsFixed(1)}' : 'BB/h —';
       final frac = maxAbs > 0 ? (s.hkd.abs() / maxAbs).clamp(0.02, 1.0) : 0.0;
-      rows.add(Padding(
+      final Widget rowContent = Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,6 +579,12 @@ class _SliceCardState extends State<_SliceCard> {
                     fontFeatures: AppColors.tabular,
                   ),
                 ),
+                if (widget.onRowTap != null)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 2),
+                    child: Icon(Icons.chevron_right,
+                        size: 15, color: AppColors.textMuted),
+                  ),
               ],
             ),
             const SizedBox(height: 2),
@@ -585,7 +637,14 @@ class _SliceCardState extends State<_SliceCard> {
             ],
           ],
         ),
-      ));
+      );
+      rows.add(widget.onRowTap == null
+          ? rowContent
+          : InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => widget.onRowTap!(s),
+              child: rowContent,
+            ));
     }
     return rows;
   }

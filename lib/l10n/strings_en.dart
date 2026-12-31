@@ -318,8 +318,8 @@ const Map<String, String> kEnStrings = <String, String>{
   '波动分析': 'Variance',
   '波动参数已保存': 'Variance settings saved',
   '注{v}': 'B{v}',
-  '涂范围：先选画笔（0/25/50/75/100，0 是橡皮），点格子涂成那个权重，按住拖可连涂。格子底色高度 = 权重占比，数字就是权重。':
-      'Paint a range: pick a brush (0/25/50/75/100, 0 erases), tap a cell to paint that weight, drag to paint many. Fill height = weight; the number is the weight.',
+  '涂范围：先选画笔（0/25/50/75/100，0 是橡皮；「自定义」可填任意 0–100 的整数，比如填 10 就涂 10%），点格子涂成那个权重，按住拖可连涂。格子底色从底部按权重比例填起，数字就是权重。清空 / 全选 / 反选 收在网格下方右侧「全选 / 反选 / 清空」里，点开才展开。':
+      'Paint a range: pick a brush (0/25/50/75/100, 0 erases). Custom takes any integer 0–100 (e.g. 10 paints 10%). Tap a cell to paint that weight, drag to paint many. Fill height follows the weight; the number is the weight. Clear / Select all / Invert sit behind the "Select all / Invert / Clear" link under the grid.',
   '添加': 'Add',
   '清空': 'Clear',
   '清除': 'Clear',
@@ -496,4 +496,16 @@ const Map<String, String> kEnStrings = <String, String>{
   '当前筛选条件下暂无记录': 'No records match the current filter',
   '试试切换场地或时间范围': 'Try another venue or time range',
   '本区间': 'In range',
+  '常用赌场': 'Common casinos',
+  '手动输入': 'Enter manually',
+  '自定义画笔': 'Custom brush',
+  '输入 0–100 的整数，例如 10 表示涂 10%': 'Enter an integer 0–100; 10 paints 10%',
+  '请输入 0–100 的整数': 'Enter an integer 0–100',
+  '格子底色按权重从底部填起，满格 100%；0 是橡皮。':
+      'Fill height follows the weight; 100 is full; 0 erases.',
+  '全选 / 反选 / 清空': 'Select all / Invert / Clear',
+  '画笔 {p}% · 点格子涂权重': 'Brush {p}% · tap a cell to paint',
+  '净盈亏 (HKD)': 'Net P/L (HKD)',
+  '共 {n} 场 · 按时间倒序': '{n} sessions · newest first',
+  '{n} 场 · 总时长 {h}h · 胜率 {r}': '{n} sessions · {h}h played · win rate {r}',
 };

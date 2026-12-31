@@ -6,7 +6,9 @@ import '../models/poker_record.dart';
 import '../providers/poker_provider.dart';
 import '../providers/hand_history_provider.dart';
 import '../theme/app_colors.dart';
+import '../utils/venue_presets.dart';
 import '../widgets/app_appbar.dart';
+import '../widgets/app_chip.dart';
 import 'hand_list_page.dart';
 
 class RecordEditPage extends StatefulWidget {
@@ -162,15 +164,68 @@ class _RecordEditPageState extends State<RecordEditPage> {
     });
   }
 
+  /// 选中候选/新增地点后的统一收尾：写库 + 选中 + 更新默认桌型
+  Future<void> _applyNewLocation(String name) async {
+    final provider = context.read<PokerProvider>();
+    if (!provider.locations.contains(name)) {
+      await provider.addLocation(name);
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedLocation = name;
+      _selectedTableType = PokerRecord.getDefaultTableType(name);
+    });
+  }
+
   void _showAddLocationDialog() {
+    _locationTextController.clear();
+    final existing = context.read<PokerProvider>().locations.toSet();
+    final suggestions =
+        kMacauVenues.where((v) => !existing.contains(v)).toList();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr('新增地点')),
-        content: TextField(
-          controller: _locationTextController,
-          autofocus: true,
-          decoration: InputDecoration(hintText: tr('输入赌场名称')),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (suggestions.isNotEmpty) ...[
+                  Text(
+                    tr('常用赌场'),
+                    style: const TextStyle(
+                        fontSize: 12, color: AppColors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final v in suggestions)
+                        AppChip(v, onTap: () async {
+                          await _applyNewLocation(v);
+                          if (ctx.mounted) Navigator.pop(ctx);
+                        }),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  tr('手动输入'),
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _locationTextController,
+                  decoration: InputDecoration(hintText: tr('输入赌场名称')),
+                ),
+              ],
+            ),
+          ),
         ),
         actions: [
           TextButton(
@@ -181,9 +236,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
             onPressed: () async {
               final name = _locationTextController.text.trim();
               if (name.isNotEmpty) {
-                await context.read<PokerProvider>().addLocation(name);
-                if (!ctx.mounted) return;
-                setState(() => _selectedLocation = name);
+                await _applyNewLocation(name);
               }
               _locationTextController.clear();
               if (ctx.mounted) Navigator.pop(ctx);

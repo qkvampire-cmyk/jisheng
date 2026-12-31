@@ -259,7 +259,12 @@ class _DragTargetCardState extends State<_DragTargetCard> {
     final hidden = context.watch<PrivacyProvider>().hidden;
     final rate = provider.exchangeRate;
     final isProfit = record.isProfit;
-    final color = isProfit ? AppColors.win : AppColors.loss;
+    final isLoss = record.amount < 0;
+    // 保本（0）不带符号也不染红绿，避免显示成 -0
+    final color = record.amount == 0
+        ? AppColors.textSecondary
+        : (isProfit ? AppColors.win : AppColors.loss);
+    final sign = isProfit ? '+' : (isLoss ? '-' : '');
     final hkdAmount = record.getAmountIn('HKD', rate);
     final cnyAmount = record.displayCny(rate);
 
@@ -349,7 +354,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                                   Text(
                                     hidden
                                         ? '$kMaskedNumber HKD'
-                                        : '${isProfit ? '+' : '-'}${hkdAmount.abs().toStringAsFixed(0)} HKD',
+                                        : '$sign${hkdAmount.abs().toStringAsFixed(0)} HKD',
                                     style: TextStyle(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w600,
@@ -363,7 +368,7 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                                   Text(
                                     hidden
                                         ? '$kMaskedNumber CNY'
-                                        : '${isProfit ? '+' : '-'}${cnyAmount.abs().toStringAsFixed(0)} CNY',
+                                        : '$sign${cnyAmount.abs().toStringAsFixed(0)} CNY',
                                     style: TextStyle(
                                         fontSize: 11,
                                         color: AppColors.textMuted,
