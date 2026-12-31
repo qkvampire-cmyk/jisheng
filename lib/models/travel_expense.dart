@@ -13,6 +13,9 @@ class TravelExpense {
   final String category;
   final double amount;
   final String currency; // CNY / HKD
+
+  /// 录入时锁定的人民币金额（HKD 开销 = 金额 × 录入时汇率；null = 老数据，按当前汇率算）
+  final double? cnyAmount;
   final int? tripId;
   final String? remark;
 
@@ -22,6 +25,7 @@ class TravelExpense {
     required this.category,
     required this.amount,
     this.currency = 'CNY',
+    this.cnyAmount,
     this.tripId = 0,
     this.remark,
   });
@@ -40,9 +44,9 @@ class TravelExpense {
   double hkdValue(double exchangeRate) =>
       currency == 'HKD' ? amount : amount / exchangeRate;
 
-  /// 折合人民币
+  /// 折合人民币：优先用录入时的人民币快照（口径按当天锁定），老数据按当前汇率算
   double cnyValue(double exchangeRate) =>
-      currency == 'CNY' ? amount : amount * exchangeRate;
+      currency == 'CNY' ? amount : (cnyAmount ?? amount * exchangeRate);
 
   Map<String, dynamic> toMap() {
     return {
@@ -51,6 +55,7 @@ class TravelExpense {
       'category': category,
       'amount': amount,
       'currency': currency,
+      'cny_amount': cnyAmount,
       'trip_id': tripId,
       'remark': remark,
     };
@@ -71,6 +76,7 @@ class TravelExpense {
       category: (map['category'] as String?) ?? '其他',
       amount: numOf(map['amount']),
       currency: (map['currency'] as String?) ?? 'CNY',
+      cnyAmount: (map['cny_amount'] as num?)?.toDouble(),
       tripId: map['trip_id'] as int?,
       remark: map['remark'] as String?,
     );
@@ -82,6 +88,7 @@ class TravelExpense {
     String? category,
     double? amount,
     String? currency,
+    double? cnyAmount,
     int? tripId,
     String? remark,
   }) {
@@ -91,6 +98,7 @@ class TravelExpense {
       category: category ?? this.category,
       amount: amount ?? this.amount,
       currency: currency ?? this.currency,
+      cnyAmount: cnyAmount ?? this.cnyAmount,
       tripId: tripId ?? this.tripId,
       remark: remark ?? this.remark,
     );

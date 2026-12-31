@@ -22,7 +22,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 8,
+      version: 9,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -63,6 +63,7 @@ class DatabaseHelper {
       category TEXT NOT NULL,
       amount REAL NOT NULL,
       currency TEXT NOT NULL DEFAULT 'CNY',
+      cny_amount REAL,
       trip_id INTEGER,
       remark TEXT
     )
@@ -81,6 +82,7 @@ class DatabaseHelper {
       'category': "TEXT NOT NULL DEFAULT '其他'",
       'amount': 'REAL NOT NULL DEFAULT 0',
       'currency': "TEXT NOT NULL DEFAULT 'CNY'",
+      'cny_amount': 'REAL',
       'trip_id': 'INTEGER',
       'remark': 'TEXT',
     });
@@ -330,6 +332,12 @@ class DatabaseHelper {
     if (oldVersion < 8) {
       // 行程开销表（v8）
       await db.execute(_travelExpensesSql);
+    }
+    if (oldVersion < 9) {
+      // 行程开销人民币快照（v9）：HKD 开销录入时锁定折人民币金额
+      await _ensureColumns(db, 'travel_expenses', const <String, String>{
+        'cny_amount': 'REAL',
+      });
     }
   }
 

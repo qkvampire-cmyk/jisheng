@@ -105,7 +105,8 @@ class ExcelExporter {
     brSheet.appendRow([TextCellValue('项目'), TextCellValue('值')]);
     if (bankrollAnchorValue != null && bankrollAnchorTime != null) {
       brSheet.appendRow([
-        TextCellValue('基准金额'),
+        // 币种写死在行名里（BR 只有港币口径）；只用缩写 HKD，避免被当成兑换表
+        TextCellValue('基准金额 (HKD)'),
         DoubleCellValue(bankrollAnchorValue),
       ]);
       brSheet.appendRow([
@@ -123,6 +124,7 @@ class ExcelExporter {
       TextCellValue('类别'),
       TextCellValue('金额'),
       TextCellValue('币种'),
+      TextCellValue('人民币金额'),
       TextCellValue('行程'),
       TextCellValue('备注'),
     ]);
@@ -134,11 +136,13 @@ class ExcelExporter {
         final no = tripNos[e.tripId];
         tripLabel = no != null ? '行程$no' : '';
       }
+      final expCny = e.cnyValue(exchangeRate);
       expSheet.appendRow([
         TextCellValue(DateFormat('yyyy-MM-dd HH:mm').format(e.spentAt)),
         TextCellValue(e.category),
         DoubleCellValue(e.amount),
         TextCellValue(e.currency),
+        DoubleCellValue(double.parse(expCny.toStringAsFixed(2))),
         TextCellValue(tripLabel),
         TextCellValue(e.remark ?? ''),
       ]);

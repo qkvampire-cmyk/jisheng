@@ -276,10 +276,12 @@ class _RecordEditPageState extends State<RecordEditPage> {
     final hhProvider = context.read<HandHistoryProvider>();
     final existing = widget.existingRecord;
 
-    // 人民币金额快照：只有 CNY 记账记录需要锁定（原始币种就是人民币）；
-    // HKD 记录的 CNY 是换算值，跟随当前汇率（避免历史口径随汇率漂移）
-    final double? entryCnyAmount =
-        _selectedCurrency == 'CNY' ? signedAmount : null;
+    // 人民币金额快照：CNY 记录就是原值；HKD 记录按保存这一刻的汇率锁定，
+    // 以后改汇率不动历史记录（行程结算的人民币口径也靠它）
+    final double entryCnyAmount = _selectedCurrency == 'CNY'
+        ? signedAmount
+        : double.parse(
+            (signedAmount * provider.exchangeRate).toStringAsFixed(2));
 
     final record = PokerRecord(
       id: existing?.id,

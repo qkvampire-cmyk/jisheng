@@ -90,12 +90,19 @@ class _TravelExpenseEditPageState extends State<TravelExpenseEditPage> {
     }
     setState(() => _saving = true);
     final provider = context.read<TravelExpenseProvider>();
+    // 人民币快照：CNY 本身就是人民币；HKD 按保存这一刻的汇率锁定，
+    // 以后改汇率不动历史行程的结算
+    final rate = context.read<PokerProvider>().exchangeRate;
+    final cny = _currency == 'CNY'
+        ? amount
+        : double.parse((amount * rate).toStringAsFixed(2));
     final e = TravelExpense(
       id: widget.existing?.id,
       spentAt: _date,
       category: _category,
       amount: amount,
       currency: _currency,
+      cnyAmount: cny,
       tripId: _tripSel == kExpenseUnlinked ? null : _tripSel,
       remark: _remarkCtl.text.trim().isEmpty ? null : _remarkCtl.text.trim(),
     );

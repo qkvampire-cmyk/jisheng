@@ -75,7 +75,6 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
     });
 
     final totalCny = expenses.fold<double>(0, (s, e) => s + e.cnyValue(rate));
-    final totalHkd = expenses.fold<double>(0, (s, e) => s + e.hkdValue(rate));
 
     return Scaffold(
       appBar: AppAppBar(title: tr('行程开销')),
@@ -114,7 +113,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
               children: [
-                _buildHero(totalCny, totalHkd, expenses.length, hidden),
+                _buildHero(totalCny, expenses.length, hidden),
                 const SizedBox(height: 16),
                 _buildCategoryCard(expenses, rate, totalCny, hidden),
                 const SizedBox(height: 16),
@@ -122,7 +121,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
-                    tr('开销按汇率折算港币，与牌局盈亏对比得出行程净收益'),
+                    tr('全程按人民币结算：开销按录入时汇率折人民币，牌局按每场人民币金额，相减得净收益'),
                     style: const TextStyle(
                         fontSize: 11, color: AppColors.textMuted),
                   ),
@@ -132,7 +131,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
     );
   }
 
-  Widget _buildHero(double totalCny, double totalHkd, int count, bool hidden) {
+  Widget _buildHero(double totalCny, int count, bool hidden) {
     return Card(
       elevation: 1,
       margin: EdgeInsets.zero,
@@ -150,7 +149,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('累计开销'),
+                Text(tr('累计开销（人民币）'),
                     style: const TextStyle(
                         fontSize: 12, color: AppColors.textSecondary)),
                 const SizedBox(height: 6),
@@ -162,15 +161,6 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                     color: AppColors.textPrimary,
                     fontFeatures: AppColors.tabular,
                     height: 1.1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  hidden ? '$kMaskedNumber HKD' : '≈ ${_fmt(totalHkd)} HKD',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                    fontFeatures: AppColors.tabular,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -279,7 +269,8 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
             seg.tripId == null ? tr('当前行程') : tr('行程 {n}', {'n': seg.tripNo}),
         dateRange: _range(seg),
         days: seg.days,
-        pokerNet: seg.netHKD,
+        pokerNetCny:
+            seg.records.fold<double>(0, (s, r) => s + r.displayCny(rate)),
         items: items,
         rate: rate,
         hidden: hidden,
@@ -293,7 +284,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
         title: tr('未关联行程'),
         dateRange: '',
         days: 0,
-        pokerNet: 0,
+        pokerNetCny: 0,
         items: unlinked,
         rate: rate,
         hidden: hidden,
@@ -308,14 +299,15 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
     required String title,
     required String dateRange,
     required int days,
-    required double pokerNet,
+    required double pokerNetCny,
     required List<TravelExpense> items,
     required double rate,
     required bool hidden,
     required bool showSettlement,
   }) {
-    final expHkd = items.fold<double>(0, (s, e) => s + e.hkdValue(rate));
-    final net = pokerNet - expHkd;
+    // 统一人民币口径：牌局盈亏按每场人民币金额，开销按录入时汇率折人民币
+    final expCny = items.fold<double>(0, (s, e) => s + e.cnyValue(rate));
+    final net = pokerNetCny - expCny;
     final netColor = net > 0
         ? AppColors.win
         : (net < 0 ? AppColors.loss : AppColors.textSecondary);
@@ -343,7 +335,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                     ),
                     if (showSettlement)
                       Text(
-                        hidden ? kMaskedNumber : '${_signed(net)} HKD',
+                        hidden ? kMaskedNumber : '${_signed(net)} CNY',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -353,7 +345,7 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                       )
                     else
                       Text(
-                        hidden ? kMaskedNumber : '-${_fmt(expHkd)} HKD',
+                        hidden ? kMaskedNumber : '-${_fmt(expCny)} CNY',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -379,10 +371,10 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
                     if (showSettlement)
                       Text(
                         tr('牌局 {p} · 开销 {e}', {
-                          'p': hidden ? kMaskedNumber : _signed(pokerNet),
+                          'p': hidden ? kMaskedNumber : _signed(pokerNetCny),
                           'e': hidden
                               ? kMaskedNumber
-                              : (items.isEmpty ? '—' : '-${_fmt(expHkd)}'),
+                              : (items.isEmpty ? '—' : '-${_fmt(expCny)}'),
                         }),
                         style: const TextStyle(
                             fontSize: 11, color: AppColors.textMuted),
@@ -438,13 +430,29 @@ class _TravelExpensePageState extends State<TravelExpensePage> {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 6),
-              child: Text(
-                hidden ? kMaskedNumber : '-${_fmt(e.amount)} ${e.currency}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppColors.tabular,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    hidden ? kMaskedNumber : '-${_fmt(e.cnyValue(rate))} CNY',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppColors.tabular,
+                    ),
+                  ),
+                  if (!hidden && e.currency != 'CNY')
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        '(${_fmt(e.amount)} ${e.currency})',
+                        style: const TextStyle(
+                            fontSize: 10.5, color: AppColors.textMuted),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

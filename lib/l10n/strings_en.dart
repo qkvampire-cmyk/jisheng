@@ -508,4 +508,7 @@ const Map<String, String> kEnStrings = <String, String>{
   '净盈亏 (HKD)': 'Net P/L (HKD)',
   '共 {n} 场 · 按时间倒序': '{n} sessions · newest first',
   '{n} 场 · 总时长 {h}h · 胜率 {r}': '{n} sessions · {h}h played · win rate {r}',
+  '累计开销（人民币）': 'Total expenses (CNY)',
+  '全程按人民币结算：开销按录入时汇率折人民币，牌局按每场人民币金额，相减得净收益':
+      "Settled in CNY: expenses converted at the rate when entered, poker P/L at the CNY snapshot of each session.",
 };

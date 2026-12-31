@@ -302,11 +302,15 @@ class ExcelImporter {
               }
               final remarkRaw =
                   _getCellValue(row, eColMap, 'exp_remark')?.toString().trim();
+              // 人民币快照（选填）：老文件没有该列则留 null，按当前汇率换算
+              final expCnySnap =
+                  _parseDouble(_getCellValue(row, eColMap, 'exp_cny'));
               final exp = TravelExpense(
                 spentAt: date,
                 category: cat,
                 amount: amount,
                 currency: cur,
+                cnyAmount: expCnySnap,
                 tripId: tripId,
                 remark:
                     (remarkRaw == null || remarkRaw.isEmpty) ? null : remarkRaw,
@@ -717,6 +721,8 @@ class ExcelImporter {
     'exp_currency': ['币种', 'currency'],
     'exp_trip': ['行程', 'trip'],
     'exp_remark': ['备注', 'remark', 'note', 'memo'],
+    // 必须放最后：'人民币金额' 也含「金额」，先匹配会被 exp_amount 抢走
+    'exp_cny': ['人民币', 'cny'],
   };
 
   /// 查找行程开销 sheet（名字含「开销」/「expense」）
