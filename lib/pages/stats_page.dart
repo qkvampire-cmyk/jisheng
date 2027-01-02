@@ -33,6 +33,8 @@ class StatsPage extends StatelessWidget {
     final filteredRecords = provider.timeFilteredRecords;
     final weekdayStats = provider.statsByWeekday(filteredRecords);
     final monthStats = provider.statsByMonth(filteredRecords);
+    final moodStats = provider.statsByMood(filteredRecords);
+    final moodTagStats = provider.statsByMoodTag(filteredRecords);
 
     return Column(
       children: [
@@ -125,6 +127,36 @@ class StatsPage extends StatelessWidget {
                                 r.recordTime.year == y &&
                                 r.recordTime.month == m);
                       },
+                    ),
+                    const SizedBox(height: 16),
+                    _SliceCard(
+                      title: tr('状态与盈亏'),
+                      stats: moodStats,
+                      hidden: hidden,
+                      labelOf: (label) => tr(label),
+                      collapsible: true,
+                      summary: tr('共 {n} 档', {'n': moodStats.length}),
+                      onRowTap: (s) => _openSlice(
+                        context,
+                        tr(s.label),
+                        (r) =>
+                            (r.mood == null
+                                ? '未评'
+                                : PokerRecord.moodLabels[r.mood!.clamp(
+                                    0, PokerRecord.moodLabels.length - 1)]) ==
+                            s.label,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _SliceCard(
+                      title: tr('状态标签'),
+                      stats: moodTagStats,
+                      hidden: hidden,
+                      labelOf: (label) => tr(label),
+                      collapsible: true,
+                      summary: tr('共 {n} 个标签', {'n': moodTagStats.length}),
+                      onRowTap: (s) => _openSlice(context, tr(s.label),
+                          (r) => r.moodTagList.contains(s.label)),
                     ),
                     const SizedBox(height: 24),
                   ],

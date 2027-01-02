@@ -220,11 +220,16 @@ class _VolatilityPageState extends State<VolatilityPage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    tr('参数 · 手数{h}手/h · μ={mu}({src})', {
-                      'h': volProvider.handsPerHour.toStringAsFixed(0),
-                      'mu': result.mu.toStringAsFixed(0),
-                      'src': result.muManual ? tr('手动') : tr('自动'),
-                    }),
+                    result.muManual
+                        ? tr('实际 {muAuto} bb/100 · 手动设定 {mu} · {h} 手/h', {
+                            'muAuto': result.muAuto.toStringAsFixed(0),
+                            'mu': result.mu.toStringAsFixed(0),
+                            'h': volProvider.handsPerHour.toStringAsFixed(0),
+                          })
+                        : tr('实际赢率 {mu} bb/100 · {h} 手/h', {
+                            'mu': result.muAuto.toStringAsFixed(0),
+                            'h': volProvider.handsPerHour.toStringAsFixed(0),
+                          }),
                     style: const TextStyle(
                         fontSize: 14, color: AppColors.textSecondary),
                   ),
@@ -251,7 +256,7 @@ class _VolatilityPageState extends State<VolatilityPage> {
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(tr('真实赢率 μ (bb/100)'),
+                child: Text(tr('手动设定赢率 (bb/100)'),
                     style: TextStyle(
                         fontSize: 13, color: AppColors.textSecondary)),
               ),

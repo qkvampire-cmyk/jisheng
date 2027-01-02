@@ -52,6 +52,8 @@ class _RecordEditPageState extends State<RecordEditPage> {
   bool _saving = false;
   String _selectedTableType = '';
   final _handNotesController = TextEditingController();
+  int? _mood; // 0..4，null = 未评
+  final Set<String> _moodTags = {};
 
   @override
   void initState() {
@@ -69,6 +71,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
       _remarkController.text = record.remark ?? '';
       _selectedTableType = record.tableType ?? '';
       _handNotesController.text = record.handNotes ?? '';
+      _mood = record.mood;
+      _moodTags
+        ..clear()
+        ..addAll(record.moodTagList);
     } else {
       _recordTime = DateTime.now();
       _durationController.text = widget.initialDuration != null
@@ -106,7 +112,10 @@ class _RecordEditPageState extends State<RecordEditPage> {
       changed = true;
     }
     if (_selectedBlind.isEmpty) {
-      _selectedBlind = PokerProvider.presetBlinds[0];
+      // 优先记忆上次所用盲注（澳门常打 100/200 以上，固定回退 50/100 每次都要改）
+      final remembered = provider.lastBlind;
+      _selectedBlind =
+          remembered.isNotEmpty ? remembered : PokerProvider.presetBlinds[0];
       changed = true;
     }
     if (_selectedTableType.isEmpty) {
@@ -301,6 +310,8 @@ class _RecordEditPageState extends State<RecordEditPage> {
           : _handNotesController.text.trim(),
       // 编辑时必须保留原行程归属：漏传会让 trip_id 被写成 null，记录被踢出行程
       tripId: existing?.tripId,
+      mood: _mood,
+      moodTags: _moodTags.isEmpty ? null : _moodTags.join(','),
     );
 
     try {
@@ -316,6 +327,7 @@ class _RecordEditPageState extends State<RecordEditPage> {
         try {
           // 记住本次选的地点，下次新增默认用这个
           await provider.setLastLocation(record.location);
+          await provider.setLastBlind(record.blindLevel);
           if (_selectedTableType.isNotEmpty) {
             await provider.setLastTableType(_selectedTableType);
           }
@@ -561,6 +573,40 @@ class _RecordEditPageState extends State<RecordEditPage> {
                 border: OutlineInputBorder(),
               ),
             ),
+            const SizedBox(height: 16),
+
+            // 这场状态（选填）：5 档自评 + 事件标签（点档位才展开标签，不点=跳过）
+            _buildSectionTitle(tr('这场状态（选填）')),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < PokerRecord.moodLabels.length; i++)
+                  AppChip(
+                    tr(PokerRecord.moodLabels[i]),
+                    selected: _mood == i,
+                    danger: i >= 3,
+                    onTap: () => setState(() => _mood = _mood == i ? null : i),
+                  ),
+              ],
+            ),
+            if (_mood != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final tag in PokerRecord.moodTagOptions)
+                    AppChip(
+                      tr(tag),
+                      selected: _moodTags.contains(tag),
+                      onTap: () => setState(() {
+                        if (!_moodTags.remove(tag)) _moodTags.add(tag);
+                      }),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
 
             // 牌局详情（折叠面板）

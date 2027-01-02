@@ -8,6 +8,8 @@ import '../providers/poker_provider.dart';
 import '../providers/exchange_provider.dart';
 import '../providers/bankroll_provider.dart';
 import '../providers/travel_expense_provider.dart';
+import '../providers/hand_history_provider.dart';
+import '../models/hand_history.dart';
 import '../l10n/i18n.dart';
 import '../l10n/lang_provider.dart';
 import 'travel_expense_page.dart';
@@ -144,6 +146,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final exProvider = context.read<ExchangeProvider>();
       final brProvider = context.read<BankrollProvider>();
       final expProvider = context.read<TravelExpenseProvider>();
+      final hhProvider = context.read<HandHistoryProvider>();
       if (expProvider.records.isEmpty) await expProvider.load();
       // 兜底：兑换流水若还没读出来（异步竞态/旧库读取失败），先强制重读一次，
       // 否则会静默导出一张空兑换表（2026-11 用户真实数据因此丢失过一次）
@@ -159,6 +162,7 @@ class _SettingsPageState extends State<SettingsPage> {
         bankrollAnchorValue: brProvider.anchorValue,
         bankrollAnchorTime: brProvider.anchorTime,
         travelExpenses: expProvider.records,
+        handHistories: hhProvider.hands,
       );
       if (mounted) {
         final warn = exchangeCount == 0
@@ -170,10 +174,11 @@ class _SettingsPageState extends State<SettingsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             duration: const Duration(seconds: 5),
-            content: Text(tr('已导出：账单 {r} 条、兑换 {x} 条、开销 {e} 条{warn}', {
+            content: Text(tr('已导出：账单 {r} 条、兑换 {x} 条、开销 {e} 条、牌谱 {h} 手{warn}', {
               'r': recordCount,
               'x': exchangeCount,
               'e': expProvider.records.length,
+              'h': hhProvider.hands.length,
               'warn': warn,
             })),
           ),
@@ -225,11 +230,13 @@ class _SettingsPageState extends State<SettingsPage> {
       final exProvider = context.read<ExchangeProvider>();
       final brProvider = context.read<BankrollProvider>();
       final expProvider = context.read<TravelExpenseProvider>();
+      final hhProvider = context.read<HandHistoryProvider>();
       final importResult = await ExcelImporter.importFromBytes(
         bytes,
         provider.records,
         existingExchangeRecords: exProvider.records,
         existingExpenses: expProvider.records,
+        existingHands: hhProvider.hands,
       );
 
       if (!mounted) return;
@@ -248,6 +255,24 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       if (importResult.newExpenses.isNotEmpty) {
         await expProvider.addAll(importResult.newExpenses);
+      }
+      // 牌谱：记录已入库（拿到 id）后按场次键挂回场次；匹配不到归「未归类」
+      if (importResult.newHands.isNotEmpty) {
+        final byKey = <String, int>{
+          for (final r in provider.records)
+            if (r.id != null) r.matchKey: r.id!,
+        };
+        final resolved = <HandHistory>[];
+        for (var i = 0; i < importResult.newHands.length; i++) {
+          var h = importResult.newHands[i];
+          final key = i < importResult.newHandKeys.length
+              ? importResult.newHandKeys[i]
+              : '';
+          final rid = byKey[key];
+          if (rid != null) h = h.copyWith(recordId: rid);
+          resolved.add(h);
+        }
+        await hhProvider.addHands(resolved);
       }
       if (importResult.bankrollAnchorValue != null &&
           importResult.bankrollAnchorTime != null) {
@@ -292,6 +317,18 @@ class _SettingsPageState extends State<SettingsPage> {
             if (result.expenseDuplicateCount > 0)
               _resultLine(Icons.skip_next, AppColors.warn, tr('开销跳过重复'),
                   tr('{n} 条', {'n': result.expenseDuplicateCount})),
+            if (result.newHands.isNotEmpty)
+              _resultLine(Icons.check_circle, AppColors.win, tr('手牌牌谱'),
+                  tr('{n} 手', {'n': result.newHands.length})),
+            if (result.handDuplicateCount > 0)
+              _resultLine(Icons.skip_next, AppColors.warn, tr('牌谱跳过重复'),
+                  tr('{n} 手', {'n': result.handDuplicateCount})),
+            if (result.handInfo != null) ...[
+              const SizedBox(height: 6),
+              Text(result.handInfo!,
+                  style: const TextStyle(
+                      fontSize: 12, color: AppColors.textMuted, height: 1.4)),
+            ],
             if (result.bankrollAnchorValue != null)
               _resultLine(Icons.check_circle, AppColors.win, tr('资金 BR 基准'),
                   '${result.bankrollAnchorValue!.toStringAsFixed(0)} HKD'),

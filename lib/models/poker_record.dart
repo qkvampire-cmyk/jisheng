@@ -12,6 +12,8 @@ class PokerRecord {
   final String? tableType; // 桌型（如 8人桌 / 9人桌）
   final String? handNotes; // 牌谱备注
   final int? tripId; // 所属行程 id（null = 未分组）
+  final int? mood; // 情绪/状态自评 0..4（moodLabels 下标），null = 未评
+  final String? moodTags; // 情绪事件标签，逗号分隔
 
   const PokerRecord({
     this.id,
@@ -26,7 +28,39 @@ class PokerRecord {
     this.tableType,
     this.handNotes,
     this.tripId,
+    this.mood,
+    this.moodTags,
   });
+
+  /// 情绪/状态自评五档（顺序即分值 0..4）
+  static const List<String> moodLabels = ['巅峰', '顺手', '平稳', '别扭', '上头'];
+
+  /// 情绪事件标签候选（v10，事件而非情绪词：可回头核对）
+  static const List<String> moodTagOptions = [
+    'BADBEAT',
+    '睡眠不足',
+    '局内疲劳',
+    '没牌/无聊',
+    '赢大亢奋',
+    '赶时间',
+    '追损',
+    '环境分心',
+    '身体不适',
+  ];
+
+  List<String> get moodTagList => (moodTags ?? '')
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+
+  /// 牌谱换机还原时匹配场次用的键：记账时间(到分)|地点|原始金额(2位小数)
+  /// 导出与导入两侧必须用同一个表达式，否则牌谱会全部归到「未归类」
+  static String _p2(int v) => v.toString().padLeft(2, '0');
+  static String matchKeyOf(DateTime t, String location, double amount) =>
+      '${t.year}-${_p2(t.month)}-${_p2(t.day)} ${_p2(t.hour)}:${_p2(t.minute)}'
+      '|$location|${amount.toStringAsFixed(2)}';
+  String get matchKey => matchKeyOf(recordTime, location, amount);
 
   /// 是否盈利（不含保本）
   bool get isProfit => amount > 0;
@@ -86,6 +120,8 @@ class PokerRecord {
       'table_type': tableType,
       'hand_notes': handNotes,
       'trip_id': tripId,
+      'mood': mood,
+      'mood_tags': moodTags,
     };
   }
 
@@ -104,6 +140,8 @@ class PokerRecord {
       tableType: map['table_type'] as String?,
       handNotes: map['hand_notes'] as String?,
       tripId: map['trip_id'] as int?,
+      mood: map['mood'] as int?,
+      moodTags: map['mood_tags'] as String?,
     );
   }
 
@@ -120,6 +158,8 @@ class PokerRecord {
     String? tableType,
     String? handNotes,
     int? tripId,
+    int? mood,
+    String? moodTags,
   }) {
     return PokerRecord(
       id: id ?? this.id,
@@ -134,6 +174,8 @@ class PokerRecord {
       tableType: tableType ?? this.tableType,
       handNotes: handNotes ?? this.handNotes,
       tripId: tripId ?? this.tripId,
+      mood: mood ?? this.mood,
+      moodTags: moodTags ?? this.moodTags,
     );
   }
 }

@@ -22,7 +22,7 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 9,
+      version: 10,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onOpen: _onOpen,
@@ -91,6 +91,8 @@ class DatabaseHelper {
       'table_type': 'TEXT',
       'hand_notes': 'TEXT',
       'trip_id': 'INTEGER',
+      'mood': 'INTEGER',
+      'mood_tags': 'TEXT',
     });
     // 兑换流水表同理：旧库若缺 fee_hkd/remark 等列，fromMap 会抛异常
     // → 整张表静默读成空、导出也是空表（2026-11 数据丢失事故）
@@ -157,7 +159,9 @@ class DatabaseHelper {
         remark TEXT,
         table_type TEXT,
         hand_notes TEXT,
-        trip_id INTEGER
+        trip_id INTEGER,
+        mood INTEGER,
+        mood_tags TEXT
       )
     ''');
 
@@ -337,6 +341,13 @@ class DatabaseHelper {
       // 行程开销人民币快照（v9）：HKD 开销录入时锁定折人民币金额
       await _ensureColumns(db, 'travel_expenses', const <String, String>{
         'cny_amount': 'REAL',
+      });
+    }
+    if (oldVersion < 10) {
+      // 情绪/状态记录（v10）：5 档自评 + 事件标签（逗号分隔）
+      await _ensureColumns(db, 'poker_records', const <String, String>{
+        'mood': 'INTEGER',
+        'mood_tags': 'TEXT',
       });
     }
   }

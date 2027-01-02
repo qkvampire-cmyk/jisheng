@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/exchange_record.dart';
+import '../models/hand_history.dart';
 import '../models/poker_record.dart';
 import '../models/travel_expense.dart';
 
@@ -15,6 +17,7 @@ class ExcelExporter {
     double? bankrollAnchorValue,
     DateTime? bankrollAnchorTime,
     List<TravelExpense> travelExpenses = const [],
+    List<HandHistory> handHistories = const [],
   }) async {
     final excel = Excel.createExcel();
     final sheet = excel['PokerRecords'];
@@ -36,6 +39,8 @@ class ExcelExporter {
       '备注',
       '桌型',
       '牌谱备注',
+      '状态评分',
+      '状态标签',
     ];
     sheet.appendRow(headers.map((h) => TextCellValue(h)).toList());
 
@@ -57,6 +62,9 @@ class ExcelExporter {
         TextCellValue(r.remark ?? ''),
         TextCellValue(r.tableType ?? ''),
         TextCellValue(r.handNotes ?? ''),
+        TextCellValue(
+            r.mood == null ? '' : PokerRecord.moodLabels[r.mood!.clamp(0, 4)]),
+        TextCellValue(r.moodTags ?? ''),
       ]);
     }
 
@@ -145,6 +153,55 @@ class ExcelExporter {
         DoubleCellValue(double.parse(expCny.toStringAsFixed(2))),
         TextCellValue(tripLabel),
         TextCellValue(e.remark ?? ''),
+      ]);
+    }
+
+    // 手牌牌谱 sheet（v10）：结构化牌谱（events_json 可重放）不进主表，
+    // 主表第 12 列只有「牌谱备注」文字版；本 sheet 负责换机后还原可编辑/可分享的牌谱
+    final handSheet = excel['手牌牌谱'];
+    handSheet.appendRow([
+      TextCellValue('场次键'),
+      TextCellValue('记录时间'),
+      TextCellValue('时间戳'),
+      TextCellValue('位置'),
+      TextCellValue('人数'),
+      TextCellValue('盲注'),
+      TextCellValue('前注(BB)'),
+      TextCellValue('STR(BB)'),
+      TextCellValue('有效筹码(BB)'),
+      TextCellValue('手牌'),
+      TextCellValue('每座位筹码JSON'),
+      TextCellValue('事件JSON'),
+      TextCellValue('结果(BB)'),
+      TextCellValue('赢家'),
+      TextCellValue('对手牌'),
+      TextCellValue('备注'),
+      TextCellValue('是否草稿'),
+    ]);
+    final recordById = {
+      for (final r in records)
+        if (r.id != null) r.id!: r
+    };
+    for (final h in handHistories) {
+      final rec = h.recordId == null ? null : recordById[h.recordId!];
+      handSheet.appendRow([
+        TextCellValue(rec?.matchKey ?? ''),
+        TextCellValue(DateFormat('yyyy-MM-dd HH:mm').format(h.playedAt)),
+        IntCellValue(h.playedAt.millisecondsSinceEpoch),
+        TextCellValue(h.heroSeat),
+        IntCellValue(h.tableSize),
+        TextCellValue(h.blinds),
+        DoubleCellValue(h.anteBb),
+        DoubleCellValue(h.strBb),
+        DoubleCellValue(h.effectiveBb),
+        TextCellValue(h.heroCards),
+        TextCellValue(h.stacks.isEmpty ? '' : jsonEncode(h.stacks)),
+        TextCellValue(jsonEncode(h.events.map((e) => e.toJson()).toList())),
+        DoubleCellValue(h.resultBb),
+        TextCellValue(h.winnerSeat ?? ''),
+        TextCellValue(h.villainCards ?? ''),
+        TextCellValue(h.note ?? ''),
+        IntCellValue(h.isDraft ? 1 : 0),
       ]);
     }
 

@@ -69,6 +69,26 @@ class HandHistoryProvider extends ChangeNotifier {
     await prefs.setDouble('hand_last_str', strBb);
   }
 
+  /// 批量导入牌谱（换机还原用）：全部入库后只重载一次，再按场次刷新文字牌谱
+  Future<int> addHands(List<HandHistory> list) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final recordIds = <int>{};
+    var added = 0;
+    for (final hand in list) {
+      final map = hand.toMap()..remove('id');
+      map['created_at'] = hand.createdAt ?? now;
+      map['updated_at'] = now;
+      await _db.insertHand(map);
+      if (hand.recordId != null) recordIds.add(hand.recordId!);
+      added++;
+    }
+    if (added > 0) await _reloadHands();
+    for (final rid in recordIds) {
+      await syncRecordNotes(rid);
+    }
+    return added;
+  }
+
   Future<int> addHand(HandHistory hand) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final map = hand.toMap()..remove('id');

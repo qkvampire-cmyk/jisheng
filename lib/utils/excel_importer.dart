@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'package:excel/excel.dart';
 import 'package:intl/intl.dart';
 import '../models/exchange_record.dart';
+import '../models/hand_history.dart';
 import '../models/poker_record.dart';
 import '../models/travel_expense.dart';
+import '../utils/hand_engine.dart';
 
 /// 导入结果汇总
 class ImportResult {
@@ -28,6 +31,14 @@ class ImportResult {
   final int expenseDuplicateCount;
   final String? expenseInfo;
 
+  /// 手牌牌谱（v10 结构化牌谱换机还原）
+  final List<HandHistory> newHands;
+
+  /// 与 newHands 一一对应的场次键；settings_page 在记录入库后据此解析 record_id
+  final List<String> newHandKeys;
+  final int handDuplicateCount;
+  final String? handInfo;
+
   ImportResult({
     required this.newRecords,
     required this.duplicateCount,
@@ -42,6 +53,10 @@ class ImportResult {
     this.newExpenses = const [],
     this.expenseDuplicateCount = 0,
     this.expenseInfo,
+    this.newHands = const [],
+    this.newHandKeys = const [],
+    this.handDuplicateCount = 0,
+    this.handInfo,
   });
 }
 
@@ -60,6 +75,8 @@ class ExcelImporter {
     'tableType': ['桌型', 'tabletype', 'table'],
     'handNotes': ['牌谱', 'handnote', 'hand'],
     'cnyAmount': ['人民币'],
+    'mood': ['状态评分', 'mood', '状态'],
+    'moodTags': ['状态标签', '标签', 'tag'],
   };
 
   static const List<String> _requiredColumns = ['time', 'amount', 'blind'];
@@ -70,6 +87,7 @@ class ExcelImporter {
     List<PokerRecord> existingRecords, {
     List<ExchangeRecord> existingExchangeRecords = const [],
     List<TravelExpense> existingExpenses = const [],
+    List<HandHistory> existingHands = const [],
   }) async {
     try {
       final excel = Excel.decodeBytes(bytes);
@@ -332,6 +350,152 @@ class ExcelImporter {
         }
       }
 
+      // ===== 手牌牌谱 sheet 解析（v10 结构化牌谱换机还原）=====
+      final hands = <HandHistory>[];
+      final handKeys = <String>[];
+      int handDupCount = 0;
+      String? handInfo;
+      final handEntry = _findHandSheet(excel);
+      if (handEntry != null) {
+        final hs = handEntry.value;
+        final hHeader = _findHeaderRow(hs, _handColumnKeywords);
+        if (hHeader != null) {
+          final hCol = _matchColumns(hHeader, _handColumnKeywords);
+          // 表头行下标：按「场次键 / matchkey」单元格定位（rows 每次访问可能是新 List，
+          // indexOf(headerRow) 会返回 -1，把表头当数据行解析）
+          var hIdx = 0;
+          for (var i = 0; i < hs.rows.length; i++) {
+            final cells = hs.rows[i];
+            final isHeader = cells.any((c) {
+              final t = (c?.value?.toString() ?? '').trim().toLowerCase();
+              return t == '场次键' || t == 'matchkey';
+            });
+            if (isHeader) {
+              hIdx = i;
+              break;
+            }
+          }
+          // 已有牌谱去重键：场次键|playedAt(ms)|手牌
+          final recKeyById = {
+            for (final r in existingRecords)
+              if (r.id != null) r.id!: r.matchKey
+          };
+          final existKeys = <String>{
+            for (final h in existingHands)
+              '${h.recordId == null ? '' : recKeyById[h.recordId!] ?? ''}'
+                  '|${h.playedAt.millisecondsSinceEpoch}|${h.heroCards}'
+          };
+          var parsed = 0;
+          // 未挂场次（recordId==null）的旧牌谱没有场次键，只能按时间+手牌兜底去重
+          final existLooseKeys = <String>{
+            for (final h in existingHands)
+              if (h.recordId == null)
+                '${h.playedAt.millisecondsSinceEpoch}|${h.heroCards}'
+          };
+          for (int i = hIdx + 1; i < hs.rows.length; i++) {
+            final row = hs.rows[i];
+            if (row.every((c) =>
+                c == null || (c.value?.toString().trim() ?? '').isEmpty)) {
+              continue;
+            }
+            try {
+              final key =
+                  (_getCellValue(row, hCol, 'h_key')?.toString() ?? '').trim();
+              final msVal = _parseDouble(_getCellValue(row, hCol, 'h_ms'));
+              final dtVal = _parseDateTime(_getCellValue(row, hCol, 'h_time'));
+              final playedAt = msVal != null
+                  ? DateTime.fromMillisecondsSinceEpoch(msVal.toInt())
+                  : (dtVal ?? DateTime.now());
+              final heroSeat =
+                  (_getCellValue(row, hCol, 'h_seat')?.toString() ?? '').trim();
+              final heroCards =
+                  (_getCellValue(row, hCol, 'h_cards')?.toString() ?? '')
+                      .trim();
+              if (heroCards.isEmpty) continue;
+              final events = <HandEvent>[];
+              final eventsRaw =
+                  (_getCellValue(row, hCol, 'h_events')?.toString() ?? '')
+                      .trim();
+              if (eventsRaw.isNotEmpty) {
+                try {
+                  final list = jsonDecode(eventsRaw);
+                  if (list is List) {
+                    for (final m in list.whereType<Map>()) {
+                      events.add(
+                          HandEvent.fromJson(Map<String, dynamic>.from(m)));
+                    }
+                  }
+                } catch (_) {
+                  // 事件损坏：保留手牌，事件留空
+                }
+              }
+              final stacks = <String, double>{};
+              final stRaw =
+                  (_getCellValue(row, hCol, 'h_stacks')?.toString() ?? '')
+                      .trim();
+              if (stRaw.isNotEmpty) {
+                try {
+                  final d = jsonDecode(stRaw);
+                  if (d is Map) {
+                    d.forEach((k, v) {
+                      final dd =
+                          v is num ? v.toDouble() : double.tryParse('$v');
+                      if (dd != null) stacks['$k'] = dd;
+                    });
+                  }
+                } catch (_) {}
+              }
+              final hand = HandHistory(
+                playedAt: playedAt,
+                tableSize:
+                    (_parseDouble(_getCellValue(row, hCol, 'h_size')) ?? 8)
+                        .toInt(),
+                blinds: ((_getCellValue(row, hCol, 'h_blinds')?.toString() ??
+                            '50/100')
+                        .trim()
+                        .isEmpty)
+                    ? '50/100'
+                    : _getCellValue(row, hCol, 'h_blinds')!.toString().trim(),
+                anteBb: _parseDouble(_getCellValue(row, hCol, 'h_ante')) ?? 0,
+                strBb: _parseDouble(_getCellValue(row, hCol, 'h_str')) ?? 0,
+                heroSeat: heroSeat.isEmpty ? 'BTN' : heroSeat,
+                effectiveBb:
+                    _parseDouble(_getCellValue(row, hCol, 'h_eff')) ?? 100,
+                stacks: stacks,
+                heroCards: heroCards,
+                events: events,
+                resultBb:
+                    _parseDouble(_getCellValue(row, hCol, 'h_result')) ?? 0,
+                winnerSeat: _emptyToNull(_getCellValue(row, hCol, 'h_winner')),
+                villainCards:
+                    _emptyToNull(_getCellValue(row, hCol, 'h_villain')),
+                note: _emptyToNull(_getCellValue(row, hCol, 'h_note')),
+                isDraft:
+                    ((_parseDouble(_getCellValue(row, hCol, 'h_draft')) ?? 1)
+                            .toInt() !=
+                        0),
+              );
+              final dedup =
+                  '$key|${playedAt.millisecondsSinceEpoch}|$heroCards';
+              if (existKeys.contains(dedup) ||
+                  existLooseKeys.contains(
+                      '${playedAt.millisecondsSinceEpoch}|$heroCards')) {
+                handDupCount++;
+                continue;
+              }
+              existKeys.add(dedup);
+              hands.add(hand);
+              handKeys.add(key);
+              parsed++;
+            } catch (_) {
+              // 单行解析失败跳过
+            }
+          }
+          handInfo = '牌谱表「${handEntry.key}」：成功 $parsed 手'
+              '${handDupCount > 0 ? '，重复跳过 $handDupCount 手' : ''}';
+        }
+      }
+
       return ImportResult(
         newRecords: newRecords,
         duplicateCount: duplicateCount,
@@ -345,6 +509,10 @@ class ExcelImporter {
         newExpenses: expenses,
         expenseDuplicateCount: expenseDupCount,
         expenseInfo: expenseInfo,
+        newHands: hands,
+        newHandKeys: handKeys,
+        handDuplicateCount: handDupCount,
+        handInfo: handInfo,
       );
     } catch (e) {
       return _error('文件解析失败：$e\n请确认文件是有效的 Excel 表格 (.xlsx) 格式');
@@ -523,6 +691,25 @@ class ExcelImporter {
     // 缺列（老文件/外部表格）则留 null，展示时按当前汇率换算
     final cnySnapshot = _parseDouble(_getCellValue(row, colMap, 'cnyAmount'));
 
+    // 状态评分（选填）：导出写的是五档中文标签，还原时映射回 0..4；
+    // 也接受纯数字（老/手工表格）。认不出就留 null
+    int? mood;
+    final moodRaw =
+        (_getCellValue(row, colMap, 'mood')?.toString() ?? '').trim();
+    if (moodRaw.isNotEmpty) {
+      final idx = PokerRecord.moodLabels.indexOf(moodRaw);
+      if (idx >= 0) {
+        mood = idx;
+      } else {
+        final n = int.tryParse(moodRaw);
+        if (n != null && n >= 0 && n < PokerRecord.moodLabels.length) mood = n;
+      }
+    }
+    String? moodTags;
+    final tagsRaw =
+        (_getCellValue(row, colMap, 'moodTags')?.toString() ?? '').trim();
+    if (tagsRaw.isNotEmpty) moodTags = tagsRaw;
+
     return PokerRecord(
       recordTime: recordTime,
       duration: duration,
@@ -534,6 +721,8 @@ class ExcelImporter {
       remark: remark,
       tableType: tableType,
       handNotes: handNotes,
+      mood: mood,
+      moodTags: moodTags,
     );
   }
 
@@ -664,6 +853,41 @@ class ExcelImporter {
     return excel.sheets.entries
         .map((e) => '「${e.key}」${e.value.rows.length}行')
         .join('、');
+  }
+
+  // ========== 手牌牌谱 sheet（v10 结构化牌谱还原）==========
+
+  static const Map<String, List<String>> _handColumnKeywords = {
+    'h_key': ['场次键', 'matchkey'],
+    'h_ms': ['时间戳', 'ms', 'millis'],
+    'h_time': ['记录时间', '时间', 'date', 'time'],
+    'h_seat': ['位置', 'seat', 'position'],
+    'h_size': ['人数', 'size'],
+    'h_blinds': ['盲注', 'blinds'],
+    'h_ante': ['前注', 'ante'],
+    'h_str': ['str'],
+    'h_eff': ['有效筹码', 'eff'],
+    'h_cards': ['手牌', 'cards'],
+    'h_stacks': ['筹码json', 'stacks'],
+    'h_events': ['事件', 'events'],
+    'h_result': ['结果', 'result'],
+    'h_winner': ['赢家', 'winner'],
+    'h_villain': ['对手牌', 'villain'],
+    'h_note': ['备注', 'note', 'remark'],
+    'h_draft': ['草稿', 'draft'],
+  };
+
+  static MapEntry<String, Sheet>? _findHandSheet(Excel excel) {
+    for (final e in excel.sheets.entries) {
+      final n = e.key.toLowerCase();
+      if (n.contains('手牌') || n.contains('hand')) return e;
+    }
+    return null;
+  }
+
+  static String? _emptyToNull(dynamic v) {
+    final s = v?.toString().trim() ?? '';
+    return s.isEmpty ? null : s;
   }
 
   /// sheet 排序：账单类表优先，兑换表最后（导出文件里兑换表也含「时间」等列，

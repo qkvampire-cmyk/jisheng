@@ -15,6 +15,10 @@ class VolatilityResult {
   /// 真实赢率（bb/100）：手动值或当前范围赢率估计
   final double mu;
 
+  /// 实际赢率（bb/100）= 当前范围 totalBb / blockCount，恒为真实值；
+  /// 手动模式下与 mu 不同（mu 为手动设定值），用于界面同时展示「实际」与「手动」
+  final double muAuto;
+
   /// 标准差（bb/100），加权残差法围绕 μ 从当前范围估计
   final double sigma;
 
@@ -62,6 +66,7 @@ class VolatilityResult {
 
   const VolatilityResult({
     required this.mu,
+    required this.muAuto,
     required this.sigma,
     required this.totalBb,
     required this.totalHkd,
@@ -151,6 +156,7 @@ VolatilityResult computeVolatility({
   if (n < 2 || blockCount < 1) {
     return VolatilityResult(
       mu: manualMu ?? 0,
+      muAuto: 0,
       sigma: 0,
       totalBb: totalBb,
       totalHkd: totalHkd,
@@ -170,7 +176,8 @@ VolatilityResult computeVolatility({
   }
 
   // μ：自动 = 当前范围赢率，手动 = 手动值；σ 围绕同一 μ 加权残差估计
-  final mu = manualMu ?? totalBb / blockCount;
+  final muAuto = totalBb / blockCount;
+  final mu = manualMu ?? muAuto;
   final sigma = _estimateSigma(cur.valid, blockCount, mu);
 
   // 累计曲线（按时间排序，当前范围）
@@ -199,6 +206,7 @@ VolatilityResult computeVolatility({
 
   return VolatilityResult(
     mu: mu,
+    muAuto: muAuto,
     sigma: sigma,
     totalBb: totalBb,
     totalHkd: totalHkd,

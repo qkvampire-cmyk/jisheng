@@ -15,6 +15,7 @@ class PokerProvider extends ChangeNotifier {
   double _exchangeRate = 0.8678; // 默认 1 HKD = 0.8678 CNY (2026-07-11 实时中间价)
   String _lastLocation = '';
   String _lastTableType = '';
+  String _lastBlind = '';
   TimeRangeSelection _timeRange = const TimeRangeSelection();
   bool _isLoading = false;
   bool _tripEnded = false; // 行程已封顶：新记录自动开新行程
@@ -25,6 +26,7 @@ class PokerProvider extends ChangeNotifier {
   double get exchangeRate => _exchangeRate;
   String get lastLocation => _lastLocation;
   String get lastTableType => _lastTableType;
+  String get lastBlind => _lastBlind;
   TimeRangeSelection get timeRange => _timeRange;
   bool get isLoading => _isLoading;
   bool get tripEnded => _tripEnded;
@@ -48,6 +50,7 @@ class PokerProvider extends ChangeNotifier {
       await _loadExchangeRate();
       await _loadLastLocation();
       await _loadLastTableType();
+      await _loadLastBlind();
       await _loadTimeRange();
       await _loadTripEnded();
       await loadRecords();
@@ -79,6 +82,11 @@ class PokerProvider extends ChangeNotifier {
     _lastTableType = prefs.getString('last_table_type') ?? '';
   }
 
+  Future<void> _loadLastBlind() async {
+    final prefs = await SharedPreferences.getInstance();
+    _lastBlind = prefs.getString('last_blind') ?? '';
+  }
+
   Future<void> setExchangeRate(double rate) async {
     _exchangeRate = rate;
     final prefs = await SharedPreferences.getInstance();
@@ -90,6 +98,12 @@ class PokerProvider extends ChangeNotifier {
     _lastLocation = location;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('last_location', location);
+  }
+
+  Future<void> setLastBlind(String blind) async {
+    _lastBlind = blind;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('last_blind', blind);
   }
 
   Future<void> setLastTableType(String tableType) async {
@@ -588,6 +602,56 @@ class PokerProvider extends ChangeNotifier {
         (r) =>
             '${r.recordTime.year}-${r.recordTime.month.toString().padLeft(2, '0')}');
     stats.sort((a, b) => a.label.compareTo(b.label));
+    return stats;
+  }
+
+  /// 按情绪/状态五档（v10，按 moodLabels 顺序，未评排最后）
+  List<SliceStat> statsByMood(List<PokerRecord> list) {
+    final stats = _sliceStats(
+        list,
+        (r) => r.mood == null
+            ? '未评'
+            : PokerRecord.moodLabels[
+                r.mood!.clamp(0, PokerRecord.moodLabels.length - 1)]);
+    int rank(String label) {
+      final i = PokerRecord.moodLabels.indexOf(label);
+      return i >= 0 ? i : 99;
+    }
+
+    stats.sort((a, b) => rank(a.label).compareTo(rank(b.label)));
+    return stats;
+  }
+
+  /// 按情绪事件标签（一场可带多标签 → 各自累计；按场次从多到少）
+  List<SliceStat> statsByMoodTag(List<PokerRecord> list) {
+    final acc = <String, _SliceAcc>{};
+    for (final r in list) {
+      final tags = r.moodTagList;
+      if (tags.isEmpty) continue;
+      final hkd = r.getAmountIn('HKD', _exchangeRate);
+      final bb = bbValueOf(r.blindLevel);
+      for (final tag in tags) {
+        final a = acc.putIfAbsent(tag, () => _SliceAcc());
+        a.sessions++;
+        a.hours += r.duration;
+        a.hkd += hkd;
+        if (bb != null && r.duration > 0) {
+          a.bbTotal += hkd / bb;
+          a.bbHours += r.duration;
+        }
+      }
+    }
+    final stats = acc.entries
+        .map((e) => SliceStat(
+              label: e.key,
+              sessions: e.value.sessions,
+              hours: e.value.hours,
+              hkd: e.value.hkd,
+              bbTotal: e.value.bbTotal,
+              bbHours: e.value.bbHours,
+            ))
+        .toList();
+    stats.sort((a, b) => b.sessions.compareTo(a.sessions));
     return stats;
   }
 
