@@ -337,12 +337,22 @@ class _DragTargetCardState extends State<_DragTargetCard> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      '${record.location} · ${record.blindLevel}',
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: AppColors.textMuted),
-                                      overflow: TextOverflow.ellipsis,
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${record.location} · ${record.blindLevel}',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textMuted),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        if (record.mood != null) ...[
+                                          const SizedBox(width: 6),
+                                          _MoodPill(mood: record.mood!),
+                                        ],
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -1034,6 +1044,39 @@ class _TimelineRail extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 状态小胶囊：2 字自评标签 + 五档低饱和描边（接在「场地 · 盲注」行尾）
+class _MoodPill extends StatelessWidget {
+  final int mood;
+
+  const _MoodPill({required this.mood});
+
+  @override
+  Widget build(BuildContext context) {
+    final i = mood.clamp(0, PokerRecord.moodLabels.length - 1);
+    final c = AppColors.moodColors[i];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 1, 6, 2),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: c.withValues(alpha: 0.34)),
+      ),
+      child: Text(
+        tr(PokerRecord.moodLabels[i]),
+        maxLines: 1,
+        softWrap: false,
+        style: TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+          height: 1.3,
+          color: c,
+        ),
       ),
     );
   }

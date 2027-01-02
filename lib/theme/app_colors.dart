@@ -64,6 +64,16 @@ class AppColors {
   static const winOnDark = Color(0xFF6EE7B7);
   static const lossOnDark = Color(0xFFFCA5A5);
 
+  // ===== 状态五档（自评：巅峰/顺手/平稳/别扭/上头）=====
+  // 顺序与 PokerRecord.moodLabels 一致；账单页状态小胶囊与统计页共用。
+  static const moodColors = <Color>[
+    Color(0xFFF0DDAA), // 巅峰（香槟金，呼应 gold）
+    Color(0xFF62E4AC), // 顺手（薄荷绿）
+    Color(0xFF9DBDB0), // 平稳（中性灰绿）
+    Color(0xFFE0A45C), // 别扭（琥珀）
+    Color(0xFFFF8577), // 上头（珊瑚红）
+  ];
+
   // ===== 空状态 / 芯片 =====
 
   /// 空状态图标色
